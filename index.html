@@ -162,8 +162,8 @@
     body.game-active #portal-hint-banner { top: 164px; }
     body.game-active #quick-strip { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 35; display: flex; flex-direction: column; gap: 8px; }
     body.game-active #quick-strip button { padding: .5rem .8rem; white-space: nowrap; }
-    body.game-active #game-sidebar { position: fixed; top: 68px; right: 12px; bottom: 12px; width: min(390px, 92vw); z-index: 45; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform .3s ease; }
-    body.game-active #game-sidebar.open { transform: none; }
+    body.game-active #game-sidebar { position: fixed; top: 68px; right: 12px; bottom: 190px; pointer-events: none; width: min(390px, 92vw); z-index: 45; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform .3s ease; }
+    body.game-active #game-sidebar.open { transform: none; pointer-events: auto; }
     @media (max-width: 640px) { body.game-active #quick-strip button { font-size: 10px; padding: .4rem .5rem; } }
   </style>
 </head>
@@ -781,7 +781,7 @@
       { id: 'f4', icon: '🍀', title: '手氣轉移', desc: '把你的禮物交給全場「你覺得今天最倒楣的人」，與他強制互換！', effect: 'swap_prompt' },
       { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'swap_prompt' },
       { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_last' },
-      { id: 'f7', icon: '🎁', title: '開箱大洗牌', desc: '場上所有「已經拆開禮物」的人，必須互相交換彼此的禮物！', effect: 'swap_prompt' },
+      { id: 'f7', icon: '🎁', title: '開箱大洗牌', desc: '場上所有「已經拆開禮物」的人，必須互相交換彼此的禮物！', effect: 'shuffle_opened' },
       { id: 'f8', icon: '💥', title: '護盾碎裂', desc: '糟糕！你的【🛡️ 免死金牌】全部歸零！（如果原本就沒有則安全無事）', effect: 'clear_shield' },
       { id: 'f9', icon: '🚔', title: '聖誕臨檢', desc: '被聖誕老人攔下來檢查！下一回合強制暫停一次！', effect: 'skip_turn' },
       { id: 'f10', icon: '🌪️', title: '狂風右傳', desc: '一陣狂風吹過！所有人手上的禮物立刻往右傳一位！', effect: 'shift_right' }
@@ -2802,6 +2802,8 @@
           buttonsHtml += `<button onclick="shiftAllGifts('right', true)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">➡️ 一鍵同步全員右傳並結束回合</button>`;
         } else if (ev.effect === 'shuffle') {
           buttonsHtml += `<button onclick="shuffleUnopenedGifts(true)" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow">🌪️ 一鍵未拆禮物大風吹並結束回合</button>`;
+        } else if (ev.effect === 'shuffle_opened') {
+          buttonsHtml += `<button onclick="shuffleOpenedGifts(true)" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow">🎁 一鍵開箱大洗牌並結束回合</button>`;
         } else if (['bomb', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
           buttonsHtml += forcedSwapHtml(ev);
         } else if (['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek'].includes(ev.effect)) {
@@ -3061,6 +3063,38 @@
       });
       SFX.playSwap();
       showToast('未拆禮物大風吹洗牌完成！', 'success');
+      if (alsoCompleteTurn) await completeTurn();
+    };
+
+    window.shuffleOpenedGifts = async (alsoCompleteTurn = false) => {
+      if (!currentRoom) return;
+      const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
+      const ord = players.map((p, i) => (p.gift.opened ? i : -1)).filter(i => i !== -1);
+      if (ord.length < 2) {
+        showToast('已拆封的禮物少於 2 份，無法洗牌！', 'error');
+        if (alsoCompleteTurn) await completeTurn();
+        return;
+      }
+      for (let i = ord.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ord[i], ord[j]] = [ord[j], ord[i]];
+      }
+      const gifts = ord.map(i => players[i].gift);
+      ord.forEach((pIdx, k) => {
+        players[pIdx].gift = gifts[(k + 1) % ord.length];
+        players[pIdx].stats.swaps += 1;
+      });
+      await syncUpdateRoom({
+        players,
+        logs: [{
+          id: crypto.randomUUID(),
+          text: `🎁 開箱大洗牌！${ord.length} 位已拆禮物玩家的禮物全部輪換，沒有人會拿回自己的！`,
+          time: getTimeStr(),
+          type: 'swap'
+        }, ...(currentRoom.logs || [])].slice(0, 35)
+      });
+      SFX.playSwap();
+      showToast('開箱大洗牌完成！', 'success');
       if (alsoCompleteTurn) await completeTurn();
     };
 
