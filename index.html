@@ -1246,39 +1246,75 @@
         return sprite;
       }
 
+      buildCharacter(av, colorHex) {
+        const hexOf = new THREE.Color(colorHex).getHex();
+        const SP = {
+          '🎅': [0xffd9b3, 0xdc2626, 0xdc2626, 0x111111], '🤶': [0xffd9b3, 0xdc2626, 0x7f1d1d, 0x111111],
+          '🦌': [0x92400e, 0x92400e, 0x78350f, 0x451a03], '⛄': [0xffffff, 0xffffff, 0xffffff, 0x374151],
+          '🎄': [0x16a34a, 0x15803d, 0x166534, 0x713f12], '🎁': [0xdc2626, 0xdc2626, 0xb91c1c, 0xfbbf24],
+          '🧸': [0xc08457, 0xc08457, 0xa16207, 0x78350f], '🦊': [0xf97316, 0xf97316, 0xea580c, 0x1f2937],
+          '🐱': [0x9ca3af, 0x9ca3af, 0x6b7280, 0xf9a8d4], '🐶': [0xd6a066, 0xd6a066, 0xb4783c, 0x78350f],
+          '🦄': [0xffffff, 0xf5d0fe, 0xe9d5ff, 0xfbbf24], '🐸': [0x84cc16, 0x84cc16, 0x65a30d, 0x4d7c0f],
+          '🐧': [0x1f2937, 0x1f2937, 0xf97316, 0xf97316], '🦖': [0x22c55e, 0x22c55e, 0x16a34a, 0x166534],
+          '👻': [0xf8fafc, 0xf8fafc, 0xf8fafc, 0xf8fafc], '👑': [0xffd9b3, 0x7c3aed, 0x5b21b6, 0xfbbf24]
+        };
+        const [skin, suit, legc, shoe] = SP[av] || [0xffd9b3, hexOf, 0x1f2937, hexOf];
+        const ghost = av === '👻';
+        const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
+        const B = new THREE.Group(); B.rotation.order = 'YXZ';
+        const add = (par, geo, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
+          const m = new THREE.Mesh(geo, c.isMaterial ? c : mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m;
+        };
+        const S = r => new THREE.SphereGeometry(r, 14, 10), C = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14), K = (r, h) => new THREE.ConeGeometry(r, h, 14);
+        const TOR = (r, t) => new THREE.TorusGeometry(r, t, 8, 20);
+        const gm = ghost ? { transparent: true, opacity: 0.88 } : {};
+        const sm = mat(suit, gm), km = mat(skin, gm);
+        const leg = x => { const p = new THREE.Group(); p.position.set(x, 0.5, 0); add(p, C(0.08, 0.07, 0.45), legc, 0, -0.22); add(p, S(0.12), shoe, 0, -0.45, 0.05, 1, 0.6, 1.5); p.visible = !ghost; B.add(p); return p; };
+        const arm = x => { const p = new THREE.Group(); p.position.set(x, 1.02, 0); add(p, C(0.065, 0.06, 0.42), sm, 0, -0.2); add(p, S(0.08), km, 0, -0.43); B.add(p); return p; };
+        const u = { body: B, legL: leg(-0.15), legR: leg(0.15), armL: arm(-0.34), armR: arm(0.34), phase: Math.random() * 6, yaw: 0, floatY: ghost ? 0.3 : 0 };
+        add(B, C(0.24, 0.3, 0.58), sm, 0, 0.78);
+        add(B, S(0.3), km, 0, 1.32);
+        [-1, 1].forEach(s => add(B, S(0.045), 0x111111, s * 0.11, 1.36, 0.26));
+        const santaHat = () => { add(B, K(0.3, 0.5), 0xdc2626, 0, 1.72, 0).rotation.z = 0.2; add(B, S(0.1), 0xffffff, -0.05, 1.97, 0); add(B, TOR(0.3, 0.07), 0xffffff, 0, 1.53, 0).rotation.x = Math.PI / 2; };
+        const belt = () => { add(B, TOR(0.27, 0.04), 0x111111, 0, 0.8, 0).rotation.x = Math.PI / 2; add(B, new THREE.BoxGeometry(0.1, 0.1, 0.04), 0xfbbf24, 0, 0.8, 0.28); };
+        const ears = (t, c) => [-1, 1].forEach(s => {
+          if (t === 'p') add(B, K(0.1, 0.24), c, s * 0.18, 1.6, 0);
+          else if (t === 'r') add(B, S(0.1), c, s * 0.2, 1.56, 0);
+          else add(B, S(0.09), c, s * 0.3, 1.34, 0, 1, 2, 0.7);
+        });
+        const tail = (fn) => { const t = new THREE.Group(); t.position.set(0, 0.62, -0.28); fn(t); B.add(t); u.tail = t; };
+        const snout = (c) => { add(B, S(0.12), c, 0, 1.23, 0.24, 1, 0.8, 0.8); add(B, S(0.045), 0x111111, 0, 1.27, 0.34); };
+        switch (av) {
+          case '🎅': santaHat(); belt(); add(B, S(0.2), 0xffffff, 0, 1.14, 0.17, 1.1, 1.1, 0.7); add(B, S(0.07), 0xffffff, 0, 1.28, 0.28, 2, 0.8, 0.8); break;
+          case '🤶': santaHat(); belt(); [-1, 1].forEach(s => add(B, S(0.1), 0xb45309, s * 0.27, 1.3, 0)); break;
+          case '🦌': ears('r', skin); [-1, 1].forEach(s => { add(B, C(0.025, 0.03, 0.4), 0xd6b88a, s * 0.14, 1.78, 0).rotation.z = -s * 0.35; add(B, C(0.02, 0.025, 0.2), 0xd6b88a, s * 0.26, 1.84, 0).rotation.z = -s * 0.9; }); add(B, S(0.07), 0xdc2626, 0, 1.28, 0.3); break;
+          case '⛄': add(B, C(0.17, 0.17, 0.3), 0x111111, 0, 1.75, 0); add(B, C(0.28, 0.28, 0.04), 0x111111, 0, 1.6, 0); add(B, K(0.04, 0.2), 0xf97316, 0, 1.28, 0.38).rotation.x = Math.PI / 2; add(B, TOR(0.22, 0.06), 0xdc2626, 0, 1.08, 0).rotation.x = Math.PI / 2; [0.62, 0.78, 0.94].forEach(y => add(B, S(0.035), 0x111111, 0, y, 0.28)); break;
+          case '🎄': add(B, K(0.32, 0.55), 0x166534, 0, 1.82, 0); add(B, new THREE.OctahedronGeometry(0.1), mat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.8 }), 0, 2.2, 0); break;
+          case '🎁': [-1, 1].forEach(s => add(B, S(0.1), 0xfbbf24, s * 0.1, 1.64, 0, 1.4, 0.7, 0.8)); add(B, S(0.06), 0xfbbf24, 0, 1.64, 0); add(B, new THREE.BoxGeometry(0.1, 0.5, 0.6), 0xfbbf24, 0, 0.78, 0); break;
+          case '🧸': ears('r', skin); snout(0xf5deb3); break;
+          case '🦊': ears('p', skin); snout(0xffffff); tail(t => { add(t, S(0.14), skin, 0, 0, -0.1, 1, 1, 2); add(t, S(0.1), 0xffffff, 0, 0, -0.3); }); break;
+          case '🐱': ears('p', skin); add(B, S(0.04), 0xf9a8d4, 0, 1.26, 0.3); tail(t => add(t, C(0.035, 0.035, 0.5), skin, 0, 0.2, -0.05)); break;
+          case '🐶': ears('f', 0x8b5a2b); snout(0xf5deb3); tail(t => add(t, K(0.06, 0.25), skin, 0, 0.1, -0.1)); break;
+          case '🦄': add(B, K(0.07, 0.38), 0xfbbf24, 0, 1.78, 0.08); ears('p', skin); [0, 1, 2].forEach(i => add(B, S(0.09), 0xf472b6, 0, 1.6 - i * 0.2, -0.22 - i * 0.03)); break;
+          case '🐸': [-1, 1].forEach(s => { add(B, S(0.11), skin, s * 0.15, 1.58, 0.1); add(B, S(0.045), 0x111111, s * 0.15, 1.6, 0.19); }); break;
+          case '🐧': add(B, S(0.2), 0xffffff, 0, 0.78, 0.14, 1, 1.4, 0.6); add(B, S(0.2), 0xffffff, 0, 1.3, 0.14, 1, 1, 0.7); add(B, K(0.07, 0.18), 0xf97316, 0, 1.26, 0.36).rotation.x = Math.PI / 2; break;
+          case '🦖': tail(t => { add(t, K(0.14, 0.55), skin, 0, 0, -0.25).rotation.x = -Math.PI / 2; }); [[1.62, -0.12], [1.08, -0.27], [0.85, -0.28]].forEach(([y, z]) => add(B, K(0.05, 0.14), 0x166534, 0, y, z)); break;
+          case '👻': add(B, S(0.06), 0x111111, 0, 1.2, 0.27, 1, 1.3, 0.5); break;
+          case '👑': add(B, C(0.2, 0.22, 0.14), 0xfbbf24, 0, 1.64, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(B, K(0.045, 0.14), 0xfbbf24, Math.sin(a) * 0.2, 1.78, Math.cos(a) * 0.2); } break;
+        }
+        return { B, u };
+      }
+
       createPawnGroup(player) {
         const group = new THREE.Group();
-        const col = new THREE.Color(player.color || '#dc2626');
-        const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.35 });
-
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.2, 20), mat);
-        base.position.y = 0.1;
-        base.castShadow = true;
-        group.add(base);
-
-        const sc = document.createElement('canvas'); sc.width = sc.height = 256;
-        const sx = sc.getContext('2d');
-        sx.fillStyle = '#fffdf5'; sx.beginPath(); sx.arc(128, 128, 118, 0, Math.PI * 2); sx.fill();
-        sx.lineWidth = 16; sx.strokeStyle = player.color || '#dc2626'; sx.stroke();
-        sx.lineWidth = 4; sx.strokeStyle = '#111'; sx.beginPath(); sx.arc(128, 128, 126, 0, Math.PI * 2); sx.stroke();
-        sx.font = '140px sans-serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
-        sx.fillText(player.avatar || '🎅', 128, 138);
-        const medal = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc), transparent: true }));
-        medal.scale.set(1.35, 1.35, 1); medal.position.y = 1.4; group.add(medal);
-        const legs = new THREE.Group(); group.add(legs);
-        const legMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 });
-        const shoeMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 });
-        const mkLeg = (x) => {
-          const pv = new THREE.Group(); pv.position.set(x, 0.7, 0);
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8), legMat); leg.position.y = -0.25;
-          const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), shoeMat); shoe.scale.set(1, 0.6, 1.5); shoe.position.set(0, -0.48, 0.05);
-          leg.castShadow = shoe.castShadow = true; pv.add(leg, shoe); legs.add(pv); return pv;
-        };
-        group.userData = { legs, legL: mkLeg(-0.15), legR: mkLeg(0.15), medal, phase: Math.random() * 6 };
-
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.08, 24), new THREE.MeshStandardMaterial({ color: new THREE.Color(player.color || '#dc2626'), roughness: 0.3, metalness: 0.4 }));
+        base.position.y = 0.04; base.receiveShadow = true; group.add(base);
+        const { B, u } = this.buildCharacter(player.avatar, player.color || '#dc2626');
+        group.add(B);
+        group.userData = u;
         const label = this.createPlayerLabelSprite(player.avatar, player.name, player.color || '#f59e0b');
+        label.position.y = 2.6;
         group.add(label);
-
         return group;
       }
 
@@ -1543,7 +1579,7 @@
             token.hopProgress = 0;
             SFX.playHop();
             const dv = token.toPos.clone().sub(token.fromPos);
-            if (token.group.userData.legs && dv.x * dv.x + dv.z * dv.z > 1e-4) token.group.userData.legs.rotation.y = Math.atan2(dv.x, dv.z);
+            if (token.group.userData.body && dv.x * dv.x + dv.z * dv.z > 1e-4) token.group.userData.yaw = Math.atan2(dv.x, dv.z);
           }
           if (token.hopProgress < 1) {
             token.hopProgress = Math.min(1, token.hopProgress + dt * 3.0);
@@ -1559,13 +1595,19 @@
             token.group.position.lerp(token.slotPos, 0.12);
           }
           const u = token.group.userData;
-          if (u.legL) {
+          if (u.body) {
             const mv = token.hopProgress < 1, w = Math.sin(elapsed * 14);
-            u.legL.rotation.x += ((mv ? w * 0.75 : 0) - u.legL.rotation.x) * 0.4;
-            u.legR.rotation.x += ((mv ? -w * 0.75 : 0) - u.legR.rotation.x) * 0.4;
-            const mm = u.medal.material;
-            mm.rotation += ((mv ? w * 0.16 : 0) - mm.rotation) * 0.3;
-            u.medal.position.y = 1.4 + (mv ? 0 : Math.sin(elapsed * 2 + u.phase) * 0.03);
+            if (!mv) u.yaw = this.curTheta;
+            let dy = u.yaw - u.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            u.body.rotation.y += dy * 0.22;
+            const k = 0.4, sw = mv ? w * 0.8 : 0;
+            u.legL.rotation.x += (sw - u.legL.rotation.x) * k;
+            u.legR.rotation.x += (-sw - u.legR.rotation.x) * k;
+            u.armL.rotation.x += (-sw - u.armL.rotation.x) * k;
+            u.armR.rotation.x += (sw - u.armR.rotation.x) * k;
+            u.body.rotation.x += ((mv ? 0.12 : 0) - u.body.rotation.x) * 0.2;
+            u.body.position.y = 0.06 + u.floatY + (mv ? Math.abs(w) * 0.06 : Math.sin(elapsed * 2 + u.phase) * 0.02);
+            if (u.tail) u.tail.rotation.y = Math.sin(elapsed * (mv ? 14 : 3) + u.phase) * 0.4;
           }
         }
 
