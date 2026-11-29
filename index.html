@@ -771,7 +771,7 @@
       { id: 'c7', icon: '👀', title: 'X 光透視眼', desc: '偷看場上任意一位玩家的未拆禮物，看完後由你決定要不要跟他換！', effect: 'swap_prompt' },
       { id: 'c8', icon: '🚀', title: '順風加速車', desc: '系統自動幫你往前衝刺 2 步，並立即執行落點格子的指令！', effect: 'move_forward_2' },
       { id: 'c9', icon: '👑', title: '皇室特權', desc: '若你的禮物還沒拆，可立刻拆開它，並擁有一次跟任意一人互換的權利！', effect: 'swap_prompt' },
-      { id: 'c10', icon: '🧲', title: '禮物磁鐵', desc: '你可以跟全場「免死金牌最多」的人互換禮物（除非對方用金牌擋下）！', effect: 'swap_prompt' }
+      { id: 'c10', icon: '🧲', title: '禮物磁鐵', desc: '你可以跟全場「免死金牌最多」的人互換禮物（除非對方用金牌擋下）！', effect: 'swap_shield_most' }
     ];
 
     const FATE_CARDS = [
@@ -780,7 +780,7 @@
       { id: 'f3', icon: '🎤', title: '才藝換好禮', desc: '現場獻唱一段副歌（或喝一杯／做 5 下深蹲），完成可指定換禮物；不做就跟左邊的人換！', effect: 'swap_prompt' },
       { id: 'f4', icon: '🍀', title: '手氣轉移', desc: '把你的禮物交給全場「你覺得今天最倒楣的人」，與他強制互換！', effect: 'swap_prompt' },
       { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'swap_prompt' },
-      { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_prompt' },
+      { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_last' },
       { id: 'f7', icon: '🎁', title: '開箱大洗牌', desc: '場上所有「已經拆開禮物」的人，必須互相交換彼此的禮物！', effect: 'swap_prompt' },
       { id: 'f8', icon: '💥', title: '護盾碎裂', desc: '糟糕！你的【🛡️ 免死金牌】全部歸零！（如果原本就沒有則安全無事）', effect: 'clear_shield' },
       { id: 'f9', icon: '🚔', title: '聖誕臨檢', desc: '被聖誕老人攔下來檢查！下一回合強制暫停一次！', effect: 'skip_turn' },
@@ -2460,6 +2460,8 @@
 
       document.getElementById('game-players-list').innerHTML = players.map((p, idx) => {
         const isCurrent = idx === currentRoom.currentTurnIndex;
+        const rnk = rankOf(players).findIndex(x => x.uid === p.uid) + 1;
+        const rb = (rnk === players.length && players.length > 2) ? '🐢' : (['🥇', '🥈', '🥉'][rnk - 1] || '#' + rnk);
         const canEdit = p.uid === currentUser.uid || hostFlag;
         const tile = TILES[p.position];
         return `
@@ -2470,6 +2472,7 @@
                 <span class="text-2xl">${p.avatar}</span>
                 <div class="min-w-0">
                   <div class="font-black text-sm text-gray-900 truncate flex items-center gap-1">
+                    <span class="text-[11px] bg-amber-100 border border-amber-300 px-1.5 rounded-md" title="目前排名">${rb} 第${rnk}名</span>
                     <span>${escapeHtml(p.name)}</span>
                     ${isCurrent ? '<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded-full animate-pulse">回合中</span>' : ''}
                     ${p.skipTurns > 0 ? '<span class="text-[10px] bg-slate-700 text-white px-1.5 py-0.5 rounded-full">🚔 暫停</span>' : ''}
@@ -2799,6 +2802,8 @@
           buttonsHtml += `<button onclick="shiftAllGifts('right', true)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">➡️ 一鍵同步全員右傳並結束回合</button>`;
         } else if (ev.effect === 'shuffle') {
           buttonsHtml += `<button onclick="shuffleUnopenedGifts(true)" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow">🌪️ 一鍵未拆禮物大風吹並結束回合</button>`;
+        } else if (['bomb', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
+          buttonsHtml += forcedSwapHtml(ev);
         } else if (['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek'].includes(ev.effect)) {
           buttonsHtml += `<button onclick="openSwapModal()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow">🤝 開啟兩人互換禮物工具</button>`;
         }
@@ -2836,6 +2841,36 @@
     window.triggerCardMove = async (delta) => {
       if (!currentRoom) return;
       await executeMove(currentRoom.currentTurnIndex, delta, true);
+    };
+
+    function rankOf(players) {
+      return players.map((p, i) => ({ p, i, score: p.laps * 20 + p.position }))
+        .sort((a, b) => b.score - a.score || a.i - b.i).map(x => x.p);
+    }
+
+    function forcedSwapHtml(ev) {
+      const rk = rankOf(currentRoom.players), me = ev.actorUid;
+      const others = rk.filter(p => p.uid !== me);
+      if (!others.length) return '';
+      const btn = (label, t) => `<button onclick="forcedSwap('${me}','${t.uid}')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow">${label}：${t.avatar} ${escapeHtml(t.name)}</button>`;
+      const first = others[0], last = others[others.length - 1];
+      let html = `<div class="text-xs font-bold text-gray-600 bg-white rounded-xl p-2 border border-amber-200">目前排名：${rk.map((p, i) => `${i + 1}. ${p.avatar}${escapeHtml(p.name)}`).join('　')}</div>`;
+      if (ev.effect === 'bomb') html += btn('💣 與第一名互換', first) + btn('💣 與最後一名互換', last);
+      else if (ev.effect === 'swap_last') {
+        const iAmLast = rk[rk.length - 1].uid === me;
+        html += btn(iAmLast ? '🐢 你是最後一名，改與第一名互換' : '🐢 與最後一名互換', iAmLast ? first : last);
+      } else {
+        const t = [...others].sort((a, b) => b.shields - a.shields)[0];
+        html += btn('🧲 與免死金牌最多者互換', t);
+      }
+      return html;
+    }
+
+    window.forcedSwap = async (uidA, uidB) => {
+      openSwapModal();
+      document.getElementById('swap-select-a').value = uidA;
+      document.getElementById('swap-select-b').value = uidB;
+      await executeSwapGifts();
     };
 
     function computeNextTurn(room, players) {
@@ -2963,7 +2998,7 @@
       showToast('兩人禮物紀錄已同步互換！', 'success');
       const ev = currentRoom.activeEvent;
       if (currentRoom.turnPhase === 'showing_card' && ev && (ev.actorUid === currentUser.uid || isHost()) &&
-          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek'].includes(ev.effect)) {
+          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
         await completeTurn();
       }
     };
