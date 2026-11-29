@@ -447,16 +447,7 @@
             <!-- Top-Right HUD: Camera View Presets -->
             <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5 flex-wrap justify-end max-w-[62vw]">
               <button id="sidebar-toggle" onclick="toggleSidebar()" class="px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-red-600 text-white border-2 border-amber-300 shadow active:scale-95">🎁 玩家</button>
-              <button onclick="setCameraMode('iso')" id="cam-btn-iso" class="cam-preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-amber-400 text-red-950 shadow transition active:scale-95">
-                🎬 3D 斜視
-              </button>
-              <button onclick="setCameraMode('top')" id="cam-btn-top" class="cam-preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black dark-glass text-amber-100 hover:bg-white/15 transition active:scale-95">
-                🗺️ 俯視
-              </button>
-              <button onclick="setCameraMode('follow')" id="cam-btn-follow" class="cam-preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black dark-glass text-amber-100 hover:bg-white/15 transition active:scale-95">
-                🎯 跟隨
-              </button>
-            </div>
+              </div>
 
             <!-- Bottom-Left HUD: Current Tile Info -->
             <div class="absolute bottom-3 left-3 z-20 max-w-[55%] sm:max-w-xs dark-glass rounded-2xl px-3 py-2 pointer-events-none">
@@ -470,6 +461,11 @@
                 <span>輪到：</span>
                 <span id="turn-player-avatar" class="text-base">🎅</span>
                 <span id="turn-player-name" class="font-black text-amber-300 max-w-[90px] sm:max-w-[140px] truncate">玩家</span>
+              </div>
+              <div id="dice-count-picker" class="dark-glass rounded-full p-1 flex gap-1">
+                <button data-n="1" onclick="setDiceCount(1)" class="dice-n">1 顆</button>
+                <button data-n="2" onclick="setDiceCount(2)" class="dice-n">2 顆</button>
+                <button data-n="3" onclick="setDiceCount(3)" class="dice-n">3 顆</button>
               </div>
               <button id="btn-roll-dice" onclick="handleDiceAction()" class="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-sm sm:text-base shadow-2xl border-2 border-amber-200 flex items-center gap-2 transition transform active:scale-95">
                 <span id="dice-btn-icon" class="text-xl sm:text-2xl">🎲</span>
@@ -875,10 +871,12 @@
         this.raycaster = new THREE.Raycaster();
         this.pointer = new THREE.Vector2();
 
-        this.camMode = 'iso';
+        this.camMode = 'follow';
+        this.followUid = null;
+        this._pv = false;
         this.targetTheta = Math.PI * 0.25;
-        this.targetPhi = Math.PI * 0.31;
-        this.targetRadius = 21.5;
+        this.targetPhi = Math.PI * 0.28;
+        this.targetRadius = 14.5;
         this.targetLookAt = new THREE.Vector3(0, 0, 0);
 
         this.curTheta = this.targetTheta;
@@ -1178,12 +1176,9 @@
       }
 
       build3DDice() {
-        const faceNums = [3, 4, 1, 6, 2, 5];
-        const mats = faceNums.map(n => new THREE.MeshStandardMaterial({ map: this.createDiceFaceTexture(n), roughness: 0.25 }));
-        this.diceMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), mats);
-        this.diceMesh.position.set(2.8, 0.95, 2.8);
-        this.diceMesh.castShadow = true;
-        this.scene.add(this.diceMesh);
+        this.diceMats = [3, 4, 1, 6, 2, 5].map(n => new THREE.MeshStandardMaterial({ map: this.createDiceFaceTexture(n), roughness: 0.25 }));
+        this.diceList = [];
+        this.diceAnim = null;
       }
 
       getDiceRotationForValue(val) {
@@ -1199,24 +1194,32 @@
         }
       }
 
-      triggerDiceRoll(targetValue, onComplete) {
-        if (!this.diceMesh) {
-          if (onComplete) onComplete();
-          return;
-        }
+      triggerDiceRoll(vals, byUid, onComplete) {
+        (this.diceList || []).forEach(m => this.scene.remove(m));
+        const tok = this.playerTokens.get(byUid);
+        const origin = tok ? tok.group.position.clone() : new THREE.Vector3(0, 0.34, 0);
+        const th = this.curTheta;
+        const fwd = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+        const side = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th));
+        const n = vals.length;
         SFX.playDice();
-        const endEuler = this.getDiceRotationForValue(targetValue);
-        this.diceAnim = {
-          elapsed: 0,
-          duration: 0.95,
-          startRot: this.diceMesh.rotation.clone(),
-          endRot: new THREE.Euler(
-            endEuler.x + Math.PI * 4,
-            endEuler.y + Math.PI * 2,
-            endEuler.z + Math.PI * 4
-          ),
-          onComplete
-        };
+        this.diceList = vals.map((v, i) => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), this.diceMats);
+          mesh.castShadow = true;
+          const start = origin.clone().add(new THREE.Vector3(0, 1.3, 0));
+          const land = origin.clone().addScaledVector(fwd, 1.7).addScaledVector(side, (i - (n - 1) / 2) * 1.0);
+          land.y = 0.74;
+          const e = this.getDiceRotationForValue(v);
+          mesh.userData = {
+            start, land,
+            sr: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+            er: new THREE.Vector3(e.x + Math.PI * 4, e.y + Math.PI * 2, e.z + Math.PI * 4)
+          };
+          mesh.position.copy(start);
+          this.scene.add(mesh);
+          return mesh;
+        });
+        this.diceAnim = { elapsed: 0, duration: 1.0, hold: 1.4, done: false, onComplete };
       }
 
       buildSnowfall() {
@@ -1385,7 +1388,7 @@
             if (token.currentTile !== p.position) {
               const diff = (p.position - token.currentTile + 20) % 20;
               const steps = [];
-              if (diff > 0 && diff <= 8) {
+              if (diff > 0 && diff <= 18) {
                 for (let s = 1; s <= diff; s++) {
                   const nextT = (token.currentTile + s) % 20;
                   steps.push(s === diff ? targetVec : this.tilePositions[nextT].clone());
@@ -1415,9 +1418,11 @@
           }
         });
 
-        if (this.camMode === 'follow' && activePlayer) {
-          const pPos = this.tilePositions[activePlayer.position];
-          if (pPos) this.targetLookAt.set(pPos.x * 0.65, 0.5, pPos.z * 0.65);
+        this.followUid = activePlayer ? activePlayer.uid : null;
+        if (isPortalMode !== this._pv) {
+          this._pv = isPortalMode;
+          this.targetRadius = isPortalMode ? 24 : 14.5;
+          this.targetPhi = Math.PI * (isPortalMode ? 0.31 : 0.28);
         }
       }
 
@@ -1545,6 +1550,11 @@
         this.curTheta += (this.targetTheta - this.curTheta) * 0.1;
         this.curPhi += (this.targetPhi - this.curPhi) * 0.1;
         this.curRadius += (this.targetRadius - this.curRadius) * 0.1;
+        if (this._pv) this.targetLookAt.set(0, 0, 0);
+        else {
+          const ft = this.playerTokens.get(this.followUid);
+          if (ft) this.targetLookAt.set(ft.group.position.x * 0.7, 0.5, ft.group.position.z * 0.7);
+        }
         this.curLookAt.lerp(this.targetLookAt, 0.08);
 
         const sinPhi = Math.sin(this.curPhi);
@@ -1573,20 +1583,24 @@
           this.snowSystem.geometry.attributes.position.needsUpdate = true;
         }
 
-        if (this.diceAnim && this.diceMesh) {
-          this.diceAnim.elapsed += dt;
-          const t = Math.min(1, this.diceAnim.elapsed / this.diceAnim.duration);
+        if (this.diceAnim) {
+          const a = this.diceAnim;
+          a.elapsed += dt;
+          const t = Math.min(1, a.elapsed / a.duration);
           const ease = 1 - Math.pow(1 - t, 3);
-          this.diceMesh.rotation.x = THREE.MathUtils.lerp(this.diceAnim.startRot.x, this.diceAnim.endRot.x, ease);
-          this.diceMesh.rotation.y = THREE.MathUtils.lerp(this.diceAnim.startRot.y, this.diceAnim.endRot.y, ease);
-          this.diceMesh.rotation.z = THREE.MathUtils.lerp(this.diceAnim.startRot.z, this.diceAnim.endRot.z, ease);
-          this.diceMesh.position.y = 0.95 + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 3.4;
-
-          if (t >= 1) {
-            this.diceMesh.position.y = 0.95;
-            const cb = this.diceAnim.onComplete;
+          const L = THREE.MathUtils.lerp;
+          this.diceList.forEach(m => {
+            const d = m.userData;
+            m.position.x = L(d.start.x, d.land.x, ease);
+            m.position.z = L(d.start.z, d.land.z, ease);
+            m.position.y = d.land.y + (1 - ease) * (d.start.y - d.land.y) + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 1.6;
+            m.rotation.set(L(d.sr.x, d.er.x, ease), L(d.sr.y, d.er.y, ease), L(d.sr.z, d.er.z, ease));
+          });
+          if (t >= 1 && !a.done) { a.done = true; if (a.onComplete) a.onComplete(); }
+          if (a.elapsed > a.duration + a.hold) {
+            this.diceList.forEach(m => this.scene.remove(m));
+            this.diceList = [];
             this.diceAnim = null;
-            if (cb) cb();
           }
         }
 
@@ -1671,6 +1685,8 @@
     let editingGiftOpened = false;
     let isRollingLocal = false;
     let lastRollSeen = null;
+    let diceCount = 1;
+    let pendingVals = null;
 
     // Standalone P2P Multiplayer State (for Netlify / external hosting)
     let useP2PMode = false;
@@ -2376,12 +2392,17 @@
       const isMyTurn = currentPlayer.uid === currentUser.uid || (hostFlag && currentPlayer.isProxy);
       const isFinalMode = currentRoom.settings.noShieldFinalMinute;
       const isPortal = currentRoom.turnPhase === 'choosing_portal';
+      const picker = document.getElementById('dice-count-picker');
+      picker.style.display = (isMyTurn && !isPortal && currentRoom.turnPhase === 'waiting_roll' && currentPlayer.skipTurns <= 0) ? '' : 'none';
+      document.querySelectorAll('.dice-n').forEach(b => {
+        b.className = 'dice-n px-3 py-1 rounded-full text-xs font-black ' + (Number(b.dataset.n) === diceCount ? 'bg-amber-400 text-red-950' : 'text-amber-100');
+      });
       document.querySelectorAll('[data-host-only]').forEach(b => { b.style.display = hostFlag ? '' : 'none'; });
       const lr = currentRoom.lastRoll;
       if (lastRollSeen === null) lastRollSeen = lr ? lr.id : '';
       else if (lr && lr.id !== lastRollSeen) {
         lastRollSeen = lr.id;
-        if (!lr.id.endsWith(currentUser.uid) && !isRollingLocal) board3D.triggerDiceRoll(lr.v);
+        if (!lr.id.endsWith(currentUser.uid) && !isRollingLocal) board3D.triggerDiceRoll(lr.vals || [lr.v], lr.by);
       }
 
       board3D.syncPlayers(players, currentRoom.currentTurnIndex, isPortal && (isMyTurn || hostFlag));
@@ -2589,11 +2610,13 @@
 
       isRollingLocal = true;
       renderGameUI();
-      const roll = Math.floor(Math.random() * 6) + 1;
-
-      board3D.triggerDiceRoll(roll, async () => {
+      const vals = Array.from({ length: diceCount }, () => Math.floor(Math.random() * 6) + 1);
+      const roll = vals.reduce((a, b) => a + b, 0);
+      pendingVals = vals;
+      board3D.triggerDiceRoll(vals, player.uid, async () => {
         isRollingLocal = false;
         await executeMove(idx, roll, false);
+        pendingVals = null;
       });
     };
 
@@ -2709,7 +2732,7 @@
       await syncUpdateRoom({
         players,
         lastDice: (!isEffectMove && overrideTargetPos === null && steps > 0) ? steps : currentRoom.lastDice,
-        lastRoll: (!isEffectMove && overrideTargetPos === null && steps > 0) ? { v: steps, id: Date.now() + '_' + currentUser.uid } : (currentRoom.lastRoll || null),
+        lastRoll: (!isEffectMove && overrideTargetPos === null && steps > 0) ? { v: steps, vals: pendingVals || [steps], by: player.uid, id: Date.now() + '_' + currentUser.uid } : (currentRoom.lastRoll || null),
         turnPhase: nextPhase,
         extraRollPending,
         activeEvent,
@@ -3239,6 +3262,8 @@
       }
       document.body.removeChild(ta);
     };
+
+    window.setDiceCount = (n) => { diceCount = n; renderGameUI(); SFX.playHop(); };
 
     window.toggleSidebar = () => {
       const open = document.getElementById('game-sidebar').classList.toggle('open');
