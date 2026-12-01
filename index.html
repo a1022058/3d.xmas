@@ -168,6 +168,25 @@
     body.game-active #game-sidebar { position: fixed; top: 68px; right: 12px; bottom: 190px; pointer-events: none; width: min(390px, 92vw); z-index: 45; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform .3s ease; }
     body.game-active #game-sidebar.open { transform: none; pointer-events: auto; }
     @media (max-width: 640px) { body.game-active #quick-strip button { font-size: 10px; padding: .4rem .5rem; } }
+    /* ===== Jail flash ===== */
+    @keyframes sirenFlash { 0%,100% { background: rgba(220,38,38,.38); } 50% { background: rgba(37,99,235,.38); } }
+    #jail-flash.on { animation: sirenFlash .32s linear 6; }
+    /* ===== Lobby showcase window ===== */
+    .showcase-window { position: relative; height: 300px; border-radius: 1.2rem; overflow: hidden; border: 4px solid #111;
+      box-shadow: 0 0 0 3px #f5c518, 6px 6px 0 rgba(0,0,0,.35), inset 0 0 40px rgba(0,0,0,.5);
+      background:
+        radial-gradient(1.5px 1.5px at 18% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 72% 14%, #fff 99%, transparent),
+        radial-gradient(1.5px 1.5px at 85% 40%, #fff 99%, transparent), radial-gradient(1px 1px at 30% 60%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 55% 30%, #ffe 99%, transparent), radial-gradient(1.5px 1.5px at 10% 75%, #fff 99%, transparent),
+        radial-gradient(circle at 50% 38%, #34569f 0%, #15244f 58%, #080e2a 100%); }
+    .showcase-window canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+    .showcase-window canvas:active { cursor: grabbing; }
+    .showcase-glass { position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(115deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 62%, rgba(255,255,255,.08) 100%); }
+    .showcase-tag { position: absolute; top: 8px; left: 8px; z-index: 3; background: #d4141c; color: #fff; font-weight: 900; font-size: 11px; padding: 2px 10px; border: 2px solid #111; border-radius: 6px; letter-spacing: .1em; }
+    .showcase-plaque { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; white-space: nowrap; pointer-events: none;
+      background: linear-gradient(#f9d85a, #d9a21b); color: #3a1a00; font-weight: 900; font-size: 14px; padding: 3px 16px; border: 2px solid #111; border-radius: 8px; }
+    .showcase-hint { position: absolute; top: 10px; right: 10px; z-index: 3; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.65); pointer-events: none; }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-300 selection:text-red-950">
@@ -178,6 +197,16 @@
   <div id="toast-container" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
   <!-- Shield Block Broadcast Overlay -->
+  <!-- Jail Broadcast Overlay -->
+  <div id="jail-flash" class="hidden fixed inset-0 z-[105] flex items-center justify-center pointer-events-none">
+    <div class="animate-shield-pop bg-slate-900 border-4 border-amber-300 rounded-3xl px-8 py-5 text-center shadow-2xl max-w-sm mx-4">
+      <div class="text-6xl mb-1">🚔🔒</div>
+      <h3 class="text-2xl font-black text-amber-300 tracking-wide">入監服刑！</h3>
+      <p id="jail-flash-text" class="text-white font-bold mt-1 text-base"></p>
+      <p class="text-slate-300 text-xs mt-1">下一回合無法擲骰，乖乖在裡面看戲吧～</p>
+    </div>
+  </div>
+
   <div id="shield-broadcast" class="hidden fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 pointer-events-none">
     <div class="animate-shield-pop bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 p-1.5 rounded-3xl shadow-2xl max-w-sm w-full">
       <div class="bg-red-950/95 text-center rounded-[1.3rem] p-6 border border-amber-300/60">
@@ -240,15 +269,24 @@
 
       <!-- Profile Card -->
       <div class="table-card rounded-3xl p-5 sm:p-6 mb-6">
-        <div class="flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between mb-4">
-          <div class="w-full sm:w-1/2">
+        <div class="flex flex-col sm:flex-row gap-5 items-stretch mb-4">
+          <div class="showcase-window w-full sm:w-[250px] shrink-0">
+            <div class="showcase-tag">展示窗</div>
+            <canvas id="showcase-canvas"></canvas>
+            <div class="showcase-glass"></div>
+            <div class="showcase-plaque"><span id="showcase-caption">🎅 聖誕老公公</span></div>
+            <div class="showcase-hint">拖曳旋轉　點一下走走看</div>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col justify-center gap-4">
+          <div class="w-full">
             <label class="block text-sm font-black text-red-900 mb-1.5">1. 輸入你的派對暱稱</label>
             <input id="input-nickname" type="text" maxlength="12" placeholder="例如：聖誕小精靈、禮物王..."
               class="w-full px-4 py-3 rounded-2xl border-2 border-amber-200 focus:border-red-600 focus:ring-4 focus:ring-red-100 outline-none font-bold text-gray-800 bg-white transition" />
           </div>
-          <div class="w-full sm:w-1/2">
+          <div class="w-full">
             <label class="block text-sm font-black text-red-900 mb-1.5">2. 選擇你的專屬 3D 棋子頭像</label>
             <div id="avatar-picker" class="grid grid-cols-8 gap-1.5"></div>
+          </div>
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-amber-200/70 text-xs text-gray-500">
@@ -849,6 +887,15 @@
         this.playTone(660, 'sawtooth', 0.12, 0.08, 0.08);
         this.playTone(554, 'triangle', 0.18, 0.1, 0.16);
       }
+      playJail() {
+        this.playTone(98, 'square', 0.35, 0.2, 0);
+        this.playTone(196, 'sawtooth', 0.25, 0.12, 0.03);
+        this.playTone(1320, 'triangle', 0.12, 0.1, 0.05);
+        [880, 660, 880, 660].forEach((f, i) => this.playTone(f, 'square', 0.16, 0.07, 0.3 + i * 0.18));
+      }
+      playUnjail() {
+        [392, 523, 659, 784].forEach((f, i) => this.playTone(f, 'triangle', 0.16, 0.12, i * 0.07));
+      }
       playEnd() {
         [523, 659, 784, 659, 784, 1046].forEach((f, i) => this.playTone(f, 'triangle', 0.26, 0.16, i * 0.13));
       }
@@ -898,6 +945,8 @@
         this.pinchDist = 0;
 
         this.clock = new THREE.Clock();
+        this.shake = 0;
+        this.fx = [];
       }
 
       init() {
@@ -911,9 +960,9 @@
         const h = this.container.clientHeight || 480;
 
         this.scene = new THREE.Scene();
-        this.scene.fog = new THREE.FogExp2(0x07241b, 0.015);
+        this.scene.fog = new THREE.FogExp2(0x34487f, 0.011);
 
-        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 500);
         this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         this.renderer.setSize(w, h);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -934,7 +983,7 @@
       }
 
       setupLights() {
-        const hemi = new THREE.HemisphereLight(0xfffbeb, 0x064e3b, 0.85);
+        const hemi = new THREE.HemisphereLight(0xfff3dc, 0x3a5a99, 0.9);
         this.scene.add(hemi);
 
         const dir = new THREE.DirectionalLight(0xfff5d6, 1.05);
@@ -999,13 +1048,151 @@
         return tex;
       }
 
+      buildEnvironment() {
+        const rnd = (() => { let sd = 20241225; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })();
+        const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+
+        // ---- 夜空穹頂：漸層 + 星星 + 月亮 ----
+        const [sc, sx] = mk(2048, 1024);
+        const gr = sx.createLinearGradient(0, 0, 0, 1024);
+        gr.addColorStop(0, '#040818'); gr.addColorStop(0.28, '#0d1a47'); gr.addColorStop(0.46, '#2a3d7a'); gr.addColorStop(0.5, '#34487f'); gr.addColorStop(1, '#34487f');
+        sx.fillStyle = gr; sx.fillRect(0, 0, 2048, 1024);
+        for (let i = 0; i < 520; i++) {
+          const y = Math.pow(rnd(), 1.4) * 470, r = 0.6 + rnd() * 1.7;
+          sx.fillStyle = `rgba(255,255,${200 + Math.floor(rnd() * 55)},${0.35 + rnd() * 0.65})`;
+          sx.beginPath(); sx.arc(rnd() * 2048, y, r, 0, 7); sx.fill();
+        }
+        const mg = sx.createRadialGradient(1480, 190, 20, 1480, 190, 190);
+        mg.addColorStop(0, 'rgba(255,248,214,.95)'); mg.addColorStop(0.3, 'rgba(255,240,190,.35)'); mg.addColorStop(1, 'rgba(255,240,190,0)');
+        sx.fillStyle = mg; sx.fillRect(1200, 0, 560, 440);
+        sx.fillStyle = '#fff6d6'; sx.beginPath(); sx.arc(1480, 190, 56, 0, 7); sx.fill();
+        sx.fillStyle = 'rgba(220,205,160,.45)';
+        [[-18, -10, 12], [14, 16, 9], [-6, 24, 7]].forEach(([dx, dy, r]) => { sx.beginPath(); sx.arc(1480 + dx, 190 + dy, r, 0, 7); sx.fill(); });
+        const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), side: THREE.BackSide, fog: false }));
+        this.scene.add(sky);
+
+        // ---- 雪地 ----
+        const [gc, gx] = mk(512, 512);
+        gx.fillStyle = '#e8f0fb'; gx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 260; i++) {
+          const x = rnd() * 512, y = rnd() * 512, r = 20 + rnd() * 60;
+          const g2 = gx.createRadialGradient(x, y, 0, x, y, r);
+          g2.addColorStop(0, 'rgba(176,198,230,.38)'); g2.addColorStop(1, 'rgba(176,198,230,0)');
+          gx.fillStyle = g2; gx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        for (let i = 0; i < 700; i++) { gx.fillStyle = `rgba(255,255,255,${0.5 + rnd() * 0.5})`; gx.fillRect(rnd() * 512, rnd() * 512, 2, 2); }
+        const gt = new THREE.CanvasTexture(gc); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(18, 18); gt.anisotropy = 4;
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 64), new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 }));
+        ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // ---- 紅色桌布圓桌（棋盤放在上面）----
+        const cloth = new THREE.Mesh(new THREE.CylinderGeometry(12.3, 12.3, 0.7, 72), new THREE.MeshStandardMaterial({ color: 0x8f1426, roughness: 0.85 }));
+        cloth.position.y = -0.85; cloth.receiveShadow = true; this.scene.add(cloth);
+        const ringG = new THREE.Mesh(new THREE.TorusGeometry(12.3, 0.13, 10, 120), new THREE.MeshStandardMaterial({ color: 0xf5c518, metalness: 0.8, roughness: 0.25 }));
+        ringG.rotation.x = Math.PI / 2; ringG.position.y = -0.5; this.scene.add(ringG);
+        const ringW = new THREE.Mesh(new THREE.TorusGeometry(11.7, 0.05, 8, 120), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
+        ringW.rotation.x = Math.PI / 2; ringW.position.y = -0.49; this.scene.add(ringW);
+
+        // ---- 棋盤邊緣燈串 ----
+        const bc = [0xef4444, 0xfbbf24, 0x3b82f6, 0xec4899, 0x34d399];
+        const bm = bc.map(c => [0, 1, 2, 3].map(k => {
+          const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.8 });
+          this.ornamentLights.push({ mesh: { material: m }, phase: k * 1.6 + c % 7 });
+          return m;
+        }));
+        const bg = new THREE.SphereGeometry(0.11, 10, 8);
+        let bi = 0;
+        for (let side = 0; side < 4; side++) for (let i = 0; i < 20; i++) {
+          const t = -7.6 + i * 0.8, E = 7.93;
+          const pos = [[t, E], [E, t], [-t, -E], [-E, -t]][side];
+          const b = new THREE.Mesh(bg, bm[bi % 5][Math.floor(bi / 5) % 4]); bi++;
+          b.position.set(pos[0], -0.06, pos[1]); this.scene.add(b);
+        }
+
+        // ---- 周圍的聖誕森林 ----
+        const snowM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        const trunkM = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+        const greens = [0x0e5a3c, 0x127048, 0x0b4a32].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+        const bulbM = bc.map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9 }));
+        const starM = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1 });
+        const coneG = new THREE.ConeGeometry(1, 1, 14), trunkG = new THREE.CylinderGeometry(0.25, 0.35, 1, 8), bulbG = new THREE.SphereGeometry(0.1, 8, 6), starG = new THREE.OctahedronGeometry(0.22, 0);
+        const tiers = [[1.55, 2.0, 1.9], [1.15, 1.8, 3.0], [0.8, 1.5, 4.0]];
+        const TREES = 38;
+        for (let i = 0; i < TREES; i++) {
+          const ang = (i / TREES) * Math.PI * 2 + (rnd() - 0.5) * 0.18, rad = 19 + rnd() * 15, sc2 = 0.9 + rnd() * 1.1;
+          const g = new THREE.Group();
+          const tr = new THREE.Mesh(trunkG, trunkM); tr.scale.y = 1.2; tr.position.y = 0.6; g.add(tr);
+          tiers.forEach(([r, h, y], ti) => {
+            const c = new THREE.Mesh(coneG, greens[ti % 3]); c.scale.set(r, h, r); c.position.y = y; g.add(c);
+            const cap = new THREE.Mesh(coneG, snowM); cap.scale.set(r * 0.66, h * 0.55, r * 0.66); cap.position.y = y + h * 0.26; g.add(cap);
+            if (rnd() > 0.35) for (let k = 0; k < 2; k++) {
+              const a2 = rnd() * 6.28, rr = r * 0.62;
+              const b = new THREE.Mesh(bulbG, bulbM[Math.floor(rnd() * 5)]); b.position.set(Math.cos(a2) * rr, y - h * 0.18, Math.sin(a2) * rr); g.add(b);
+            }
+          });
+          const st = new THREE.Mesh(starG, starM); st.position.y = 4.95; g.add(st);
+          g.position.set(Math.cos(ang) * rad, -1.2, Math.sin(ang) * rad); g.scale.setScalar(sc2); g.rotation.y = rnd() * 6;
+          this.scene.add(g);
+        }
+
+        // ---- 雪堆 ----
+        const moundG = new THREE.SphereGeometry(1, 14, 10);
+        for (let i = 0; i < 26; i++) {
+          const a = rnd() * 6.28, r = 13.6 + rnd() * 18, m = new THREE.Mesh(moundG, snowM);
+          m.scale.set(1.2 + rnd() * 2.4, 0.4 + rnd() * 0.7, 1.2 + rnd() * 2.2);
+          m.position.set(Math.cos(a) * r, -1.2, Math.sin(a) * r); this.scene.add(m);
+        }
+
+        // ---- 禮物堆 ----
+        const gcols = [0xdc2626, 0x2563eb, 0x16a34a, 0x9333ea, 0xf59e0b, 0xec4899];
+        const boxG = new THREE.BoxGeometry(1, 1, 1);
+        for (let i = 0; i < 18; i++) {
+          const a = rnd() * 6.28, r = 13.8 + rnd() * 6, sz = 0.7 + rnd() * 0.9;
+          const col = gcols[Math.floor(rnd() * gcols.length)], rib = rnd() > 0.5 ? 0xfbbf24 : 0xffffff;
+          const g = new THREE.Group();
+          const bx = new THREE.Mesh(boxG, new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 })); g.add(bx);
+          const rm = new THREE.MeshStandardMaterial({ color: rib, roughness: 0.3, metalness: 0.3 });
+          const r1 = new THREE.Mesh(boxG, rm); r1.scale.set(1.03, 1.03, 0.16); g.add(r1);
+          const r2 = new THREE.Mesh(boxG, rm); r2.scale.set(0.16, 1.03, 1.03); g.add(r2);
+          const bow = new THREE.Mesh(moundG, rm); bow.scale.set(0.22, 0.14, 0.22); bow.position.y = 0.55; g.add(bow);
+          g.scale.setScalar(sz); g.position.set(Math.cos(a) * r, -1.2 + sz / 2, Math.sin(a) * r); g.rotation.y = rnd() * 6;
+          this.scene.add(g);
+        }
+
+        // ---- 拐杖糖 ----
+        const [cc, cx] = mk(64, 256);
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, 64, 256); cx.fillStyle = '#dc2626';
+        for (let i = -4; i < 12; i++) { cx.beginPath(); cx.moveTo(0, i * 32); cx.lineTo(64, i * 32 + 24); cx.lineTo(64, i * 32 + 44); cx.lineTo(0, i * 32 + 20); cx.fill(); }
+        const ct = new THREE.CanvasTexture(cc); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(1, 1.4);
+        const caneM = new THREE.MeshStandardMaterial({ map: ct, roughness: 0.35 });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + 0.2, r = 13.6 + rnd() * 1.6;
+          const g = new THREE.Group();
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 10), caneM); st.position.y = 0.65; g.add(st);
+          const hk = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.08, 8, 16, Math.PI), caneM); hk.position.set(0.2, 1.3, 0); g.add(hk);
+          g.scale.setScalar(1.3); g.position.set(Math.cos(a) * r, -1.2, Math.sin(a) * r); g.rotation.y = rnd() * 6; this.scene.add(g);
+        }
+
+        // ---- 路燈（暖光暈）----
+        const [lc, lx] = mk(128, 128);
+        const lg = lx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        lg.addColorStop(0, 'rgba(255,226,140,1)'); lg.addColorStop(0.3, 'rgba(255,200,90,.5)'); lg.addColorStop(1, 'rgba(255,200,90,0)');
+        lx.fillStyle = lg; lx.fillRect(0, 0, 128, 128);
+        const glowT = new THREE.CanvasTexture(lc);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8, r = 16.5;
+          const g = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6, roughness: 0.4 })); pole.position.y = 1.6; g.add(pole);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a })); lamp.position.y = 3.35; g.add(lamp);
+          const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+          halo.scale.set(3.4, 3.4, 1); halo.position.y = 3.35; g.add(halo);
+          g.position.set(Math.cos(a) * r, -1.2, Math.sin(a) * r); this.scene.add(g);
+        }
+      }
+
       buildTableAndBoard() {
-        const feltGeo = new THREE.CylinderGeometry(28, 28, 0.5, 48);
-        const feltMat = new THREE.MeshStandardMaterial({ color: 0x0a3629, roughness: 0.92, metalness: 0.05 });
-        const felt = new THREE.Mesh(feltGeo, feltMat);
-        felt.position.y = -0.75;
-        felt.receiveShadow = true;
-        this.scene.add(felt);
+        this.buildEnvironment();
 
         const baseGeo = new THREE.BoxGeometry(15.6, 0.7, 15.6);
         const baseMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.5, metalness: 0.1 });
@@ -1247,12 +1434,12 @@
       }
 
       buildSnowfall() {
-        const count = 240;
+        const count = 650;
         const positions = new Float32Array(count * 3);
         for (let i = 0; i < count; i++) {
-          positions[i * 3] = (Math.random() - 0.5) * 26;
-          positions[i * 3 + 1] = Math.random() * 14 + 0.5;
-          positions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+          positions[i * 3] = (Math.random() - 0.5) * 44;
+          positions[i * 3 + 1] = Math.random() * 16 - 0.8;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 44;
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -1385,8 +1572,83 @@
         return group;
       }
 
+      createCage() {
+        const g = new THREE.Group();
+        const steel = new THREE.MeshStandardMaterial({ color: 0x2b2f3a, metalness: 0.85, roughness: 0.35 });
+        const R = 0.68, H = 2.4;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, H, 8), steel);
+          bar.position.set(Math.cos(a) * R, H / 2, Math.sin(a) * R); bar.castShadow = true; g.add(bar);
+        }
+        [0.04, H * 0.5, H].forEach(y => {
+          const r = new THREE.Mesh(new THREE.TorusGeometry(R, 0.05, 8, 30), steel);
+          r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r);
+        });
+        [0, Math.PI / 2].forEach(rot => {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, R * 2, 8), steel);
+          b.rotation.z = Math.PI / 2; b.rotation.y = rot; b.position.y = H; g.add(b);
+        });
+        const mk = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.3 });
+        const sirenR = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mk(0xff2222));
+        const sirenB = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mk(0x2266ff));
+        sirenR.position.set(-0.2, H + 0.14, 0); sirenB.position.set(0.2, H + 0.14, 0);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 16), steel); base.position.y = H + 0.04;
+        g.add(sirenR, sirenB, base);
+        g.userData = { sirenR, sirenB };
+        g.visible = false;
+        return g;
+      }
+
+      updateCages(dt, elapsed) {
+        for (const [, tk] of this.playerTokens) {
+          const moving = tk.hopProgress < 1 || tk.hopQueue.length > 0;
+          if (tk.cageWanted && !tk.cageOn && !tk.cageAnim && !moving) {
+            tk.cageOn = true; tk.cage.visible = true; tk.cage.position.y = 6;
+            tk.cageAnim = { mode: 'drop', t: 0, hit: false };
+          } else if (!tk.cageWanted && tk.cageOn && !tk.cageAnim) {
+            tk.cageAnim = { mode: 'lift', t: 0 };
+          }
+          const a = tk.cageAnim;
+          if (a) {
+            a.t += dt;
+            if (a.mode === 'drop') {
+              if (a.t < 0.6) tk.cage.position.y = 6 * (1 - (a.t / 0.6) * (a.t / 0.6));
+              else {
+                if (!a.hit) {
+                  a.hit = true; this.shake = 0.6; SFX.playJail();
+                  if (window.showJailBanner) window.showJailBanner(tk.name);
+                  const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 40), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+                  ring.rotation.x = -Math.PI / 2;
+                  ring.position.set(tk.group.position.x, tk.group.position.y + 0.06, tk.group.position.z);
+                  this.scene.add(ring); this.fx.push({ mesh: ring, t: 0 });
+                }
+                const b = Math.min(1, (a.t - 0.6) / 0.4);
+                tk.cage.position.y = 0.22 * Math.sin(b * Math.PI) * (1 - b * 0.4);
+                if (b >= 1) { tk.cage.position.y = 0; tk.cageAnim = null; }
+              }
+            } else {
+              const t = Math.min(1, a.t / 0.6);
+              tk.cage.position.y = 7 * t * t;
+              if (t >= 1) { tk.cage.visible = false; tk.cageOn = false; tk.cageAnim = null; SFX.playUnjail(); }
+            }
+          }
+          if (tk.cageOn) {
+            const on = Math.sin(elapsed * 10) > 0;
+            tk.cage.userData.sirenR.material.emissiveIntensity = on ? 1.4 : 0.15;
+            tk.cage.userData.sirenB.material.emissiveIntensity = on ? 0.15 : 1.4;
+          }
+        }
+        for (let i = this.fx.length - 1; i >= 0; i--) {
+          const f = this.fx[i]; f.t += dt;
+          const k = f.t / 0.8;
+          f.mesh.scale.setScalar(1 + k * 4.5); f.mesh.material.opacity = Math.max(0, 0.9 * (1 - k));
+          if (k >= 1) { this.scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose(); this.fx.splice(i, 1); }
+        }
+      }
+
       isMoving() {
-        for (const [, t] of this.playerTokens) if (t.hopQueue.length > 0 || t.hopProgress < 1) return true;
+        for (const [, t] of this.playerTokens) if (t.hopQueue.length > 0 || t.hopProgress < 1 || t.cageAnim || (t.cageWanted && !t.cageOn)) return true;
         return false;
       }
 
@@ -1432,8 +1694,13 @@
               hopQueue: [],
               hopProgress: 1,
               fromPos: targetVec.clone(),
-              toPos: targetVec.clone()
+              toPos: targetVec.clone(),
+              cage: null, cageOn: false, cageAnim: null, cageWanted: false, name: p.name
             });
+            const ntk = this.playerTokens.get(p.uid);
+            ntk.cage = this.createCage();
+            group.add(ntk.cage);
+            if ((p.skipTurns || 0) > 0) { ntk.cageOn = true; ntk.cage.visible = true; ntk.cage.position.y = 0; }
           } else {
             const token = this.playerTokens.get(p.uid);
             token.slotPos = targetVec;
@@ -1455,6 +1722,11 @@
               token.group.position.lerp(targetVec, 0.35);
             }
           }
+        });
+
+        players.forEach(p => {
+          const tk = this.playerTokens.get(p.uid);
+          if (tk) { tk.cageWanted = (p.skipTurns || 0) > 0; tk.name = p.name; }
         });
 
         const activePlayer = players[currentTurnIndex] || players[0];
@@ -1615,7 +1887,13 @@
           this.curLookAt.y + this.curRadius * Math.cos(this.curPhi),
           this.curLookAt.z + this.curRadius * sinPhi * Math.cos(this.curTheta)
         );
+        if (this.shake > 0) {
+          this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.45;
+          this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.45;
+          this.shake = Math.max(0, this.shake - dt * 1.6);
+        }
         this.camera.lookAt(this.curLookAt);
+        this.updateCages(dt, elapsed);
 
         if (this.starMesh) {
           this.starMesh.rotation.y = elapsed * 1.4;
@@ -1626,11 +1904,12 @@
         });
 
         if (this.snowSystem) {
+          this.snowSystem.position.set(this.curLookAt.x, 0, this.curLookAt.z);
           const pos = this.snowSystem.geometry.attributes.position.array;
           for (let i = 0; i < pos.length; i += 3) {
             pos[i + 1] -= dt * 1.45;
             pos[i] += Math.sin(elapsed + i) * dt * 0.25;
-            if (pos[i + 1] < 0.2) pos[i + 1] = 14;
+            if (pos[i + 1] < -0.9) pos[i + 1] = 15.5;
           }
           this.snowSystem.geometry.attributes.position.needsUpdate = true;
         }
@@ -1839,10 +2118,142 @@
       `).join('');
     }
 
+
+    /* ============================================================
+       LOBBY CHARACTER SHOWCASE (選角展示窗)
+       ============================================================ */
+    const AVATAR_NAMES = {
+      '🎅': '聖誕老公公', '🤶': '聖誕奶奶', '🦌': '麋鹿', '⛄': '雪人', '🎄': '聖誕樹寶寶', '🎁': '禮物盒',
+      '🧸': '泰迪熊', '🦊': '小狐狸', '🐱': '貓咪', '🐶': '小狗', '🦄': '獨角獸', '🐸': '青蛙',
+      '🐧': '企鵝', '🦖': '小恐龍', '👻': '幽靈', '👑': '皇冠'
+    };
+    let showcase = null;
+
+    function initShowcase() {
+      const canvas = document.getElementById('showcase-canvas');
+      if (!canvas || showcase || typeof THREE === 'undefined') return;
+      let renderer;
+      try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); }
+      catch (e) { canvas.parentElement.classList.add('hidden'); return; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+      camera.position.set(0, 2.0, 7.0); camera.lookAt(0, 1.3, 0);
+
+      scene.add(new THREE.HemisphereLight(0xfff3dc, 0x3a4a80, 0.95));
+      const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(3, 6, 5); key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -2, near: 1, far: 20 });
+      scene.add(key);
+      const rim = new THREE.PointLight(0xffb36b, 1.1, 14); rim.position.set(-3.5, 2.5, -2.5); scene.add(rim);
+
+      // 展示台
+      const ped = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.32, 48), new THREE.MeshStandardMaterial({ color: 0x7a1220, roughness: 0.5 }));
+      body.position.y = 0.16; body.receiveShadow = true; ped.add(body);
+      const gold = new THREE.MeshStandardMaterial({ color: 0xf5c518, metalness: 0.85, roughness: 0.25 });
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.06, 10, 64), gold); r1.rotation.x = Math.PI / 2; r1.position.y = 0.32; ped.add(r1);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.05, 10, 64), gold); r2.rotation.x = Math.PI / 2; r2.position.y = 0.06; ped.add(r2);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.03, 48), new THREE.MeshStandardMaterial({ color: 0xf7f1dc, roughness: 0.6 }));
+      top.position.y = 0.33; top.receiveShadow = true; ped.add(top);
+      scene.add(ped);
+
+      // 背後光暈
+      const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+      const gx = gc.getContext('2d'); const gg = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gg.addColorStop(0, 'rgba(255,230,160,.75)'); gg.addColorStop(0.5, 'rgba(255,200,120,.22)'); gg.addColorStop(1, 'rgba(255,200,120,0)');
+      gx.fillStyle = gg; gx.fillRect(0, 0, 128, 128);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.scale.set(5.5, 5.5, 1); halo.position.set(0, 1.5, -1.5); scene.add(halo);
+
+      // 展示窗內的飄雪
+      const N = 90, arr = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) { arr[i * 3] = (Math.random() - 0.5) * 6; arr[i * 3 + 1] = Math.random() * 5; arr[i * 3 + 2] = (Math.random() - 0.5) * 4 - 0.5; }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.85 }));
+      scene.add(snow);
+
+      const group = new THREE.Group(); group.position.y = 0.34; scene.add(group);
+      showcase = { renderer, scene, camera, group, snow, u: null, avatar: null, rotY: 0.4, drag: false, moved: 0, lastX: 0, walkUntil: 0, clock: new THREE.Clock() };
+
+      const resize = () => {
+        const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+        renderer.setSize(w, h, false); camera.aspect = w / h;
+        camera.fov = w / h < 0.8 ? 36 : 32; camera.updateProjectionMatrix();
+      };
+      if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else window.addEventListener('resize', resize);
+      resize();
+
+      canvas.addEventListener('pointerdown', (e) => { showcase.drag = true; showcase.moved = 0; showcase.lastX = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!showcase.drag) return;
+        const dx = e.clientX - showcase.lastX; showcase.lastX = e.clientX;
+        showcase.moved += Math.abs(dx); showcase.rotY += dx * 0.013;
+      });
+      const up = () => {
+        if (showcase.drag && showcase.moved < 5) { showcase.walkUntil = performance.now() + 2400; SFX.playHop(); }
+        showcase.drag = false;
+      };
+      canvas.addEventListener('pointerup', up);
+      canvas.addEventListener('pointercancel', () => { showcase.drag = false; });
+
+      const loop = () => {
+        requestAnimationFrame(loop);
+        if (canvas.offsetParent === null) return;          // 不在首頁時不渲染
+        const dt = Math.min(showcase.clock.getDelta(), 0.05), el = showcase.clock.elapsedTime;
+        const mv = performance.now() < showcase.walkUntil, w = Math.sin(el * 12);
+        if (!showcase.drag) showcase.rotY += dt * (mv ? 0.15 : 0.55);
+        group.rotation.y = showcase.rotY;
+        const u = showcase.u;
+        if (u && u.body) {
+          const k = 0.4, sw = mv ? w * 0.8 : 0;
+          if (u.legL) { u.legL.rotation.x += (sw - u.legL.rotation.x) * k; u.legR.rotation.x += (-sw - u.legR.rotation.x) * k; u.armL.rotation.x += (-sw - u.armL.rotation.x) * k; u.armR.rotation.x += (sw - u.armR.rotation.x) * k; }
+          u.body.rotation.x += ((mv ? 0.12 : 0) - u.body.rotation.x) * 0.2;
+          if (u.isGLB) {
+            if (u.mixer) u.mixer.update(dt);
+            if (!(u.actions && u.actions.walk)) {
+              u.body.rotation.z += ((mv ? w * 0.14 : 0) - u.body.rotation.z) * 0.25;
+              const sq = mv ? 1 + Math.sin(el * 18) * 0.055 : 1 + Math.sin(el * 2.4) * 0.015, inv = 1 / Math.sqrt(sq);
+              u.body.scale.set(inv, sq, inv);
+            }
+          }
+          u.body.position.y = 0.06 + (u.floatY || 0) + (mv ? Math.abs(w) * 0.06 : Math.sin(el * 2) * 0.02);
+          if (u.tail) u.tail.rotation.y = Math.sin(el * (mv ? 14 : 3)) * 0.4;
+        }
+        const pos = snow.geometry.attributes.position.array;
+        for (let i = 0; i < pos.length; i += 3) { pos[i + 1] -= dt * 0.8; if (pos[i + 1] < 0.3) pos[i + 1] = 5; }
+        snow.geometry.attributes.position.needsUpdate = true;
+        renderer.render(scene, camera);
+      };
+      loop();
+    }
+
+    function setShowcaseAvatar(av) {
+      const cap = document.getElementById('showcase-caption');
+      if (cap) cap.textContent = `${av} ${AVATAR_NAMES[av] || ''}`;
+      if (!showcase || showcase.avatar === av) return;
+      showcase.avatar = av;
+      const old = showcase.group.children.slice();
+      old.forEach(ch => {
+        showcase.group.remove(ch);
+        if (CHARACTER_GLB_MODELS[showcase.prevAvatar]) return;   // GLB 模型是共用快取，不能釋放
+        ch.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+        });
+      });
+      showcase.prevAvatar = av;
+      const built = board3D.buildCharacter(av, '#dc2626');
+      showcase.group.add(built.B);
+      showcase.u = built.u;
+      showcase.walkUntil = performance.now() + 900;      // 換角色時小小走一下打招呼
+    }
+
     window.selectAvatar = (av) => {
       selectedAvatar = av;
       SFX.playHop();
       renderAvatarPicker();
+      setShowcaseAvatar(av);
     };
 
     function getStableUid() {
@@ -3500,6 +3911,15 @@
       document.body.removeChild(ta);
     };
 
+    let jailFlashTimer = null;
+    window.showJailBanner = (name) => {
+      const el = document.getElementById('jail-flash');
+      document.getElementById('jail-flash-text').textContent = `${name} 被抓進監獄了！`;
+      el.classList.remove('hidden', 'on'); void el.offsetWidth; el.classList.add('on');
+      clearTimeout(jailFlashTimer);
+      jailFlashTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    };
+
     window.setDiceCount = (n) => { diceCount = n; renderGameUI(); SFX.playHop(); };
 
     window.toggleSidebar = (force) => {
@@ -3639,6 +4059,8 @@
 
     window.addEventListener('load', () => {
       renderAvatarPicker();
+      initShowcase();
+      setShowcaseAvatar(selectedAvatar);
       checkInviteUrlParam();
       initFirebase();
     });
