@@ -496,6 +496,10 @@
 
         <!-- RIGHT SIDEBAR: PLAYERS / GIFTS / LOGS / HOST -->
         <div id="game-sidebar" class="xl:col-span-4 flex flex-col gap-4">
+          <div id="sidebar-closebar" class="sticky top-0 z-10 flex items-center justify-between bg-red-700 text-white rounded-2xl border-2 border-black px-3 py-2 shadow">
+            <span class="font-black text-sm">🎁 玩家與戰報</span>
+            <button type="button" onclick="toggleSidebar(false)" class="px-3 py-1 rounded-xl bg-white text-red-800 font-black text-xs border-2 border-black active:scale-95">✕ 關閉</button>
+          </div>
           <div class="table-card rounded-3xl overflow-hidden">
             <div class="flex border-b border-amber-200 bg-amber-50/80">
               <button onclick="switchSidebarTab('players')" id="tab-btn-players" class="flex-1 py-3 text-xs sm:text-sm font-black border-b-2 border-red-700 text-red-800 bg-white transition">
@@ -954,25 +958,42 @@
       }
 
       createTileTexture(tile) {
+        const Z = 512;
         const canvas = document.createElement('canvas');
-        canvas.width = 256; canvas.height = 256;
+        canvas.width = Z; canvas.height = Z;
         const ctx = canvas.getContext('2d');
         const corner = tile.id % 5 === 0;
-        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = corner ? tile.hex : '#f6efd8'; ctx.fillRect(6, 6, 244, 244);
+        const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+        // 外框：黑邊 + 白邊
+        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, Z, Z);
+        ctx.fillStyle = '#fff'; ctx.fillRect(10, 10, Z - 20, Z - 20);
+        // 整格主色 + 斜紋，避免一整片平色
+        ctx.save(); ctx.beginPath(); ctx.rect(24, 24, Z - 48, Z - 48); ctx.clip();
+        ctx.fillStyle = tile.hex; ctx.fillRect(0, 0, Z, Z);
+        ctx.fillStyle = 'rgba(255,255,255,0.13)';
+        for (let i = -Z; i < Z * 2; i += 56) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 28, 0); ctx.lineTo(i + 28 - Z, Z); ctx.lineTo(i - Z, Z); ctx.fill(); }
+        const g = ctx.createRadialGradient(Z / 2, Z * 0.42, 30, Z / 2, Z * 0.42, Z * 0.7);
+        g.addColorStop(0, 'rgba(255,255,255,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0.30)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, Z, Z);
+        ctx.restore();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (!corner) {
-          ctx.fillStyle = tile.hex; ctx.fillRect(6, 6, 244, 64);
-          ctx.fillStyle = '#111'; ctx.fillRect(6, 70, 244, 5);
-          ctx.fillStyle = '#fff'; ctx.font = '900 30px "Noto Sans TC", sans-serif';
-          ctx.fillText(tile.name, 128, 40);
-          ctx.font = '96px sans-serif'; ctx.fillText(tile.icon, 128, 152);
-          ctx.fillStyle = '#111'; ctx.font = '900 26px Inter, sans-serif'; ctx.fillText(String(tile.num), 128, 226);
-        } else {
-          ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeRect(18, 18, 220, 220);
-          ctx.fillStyle = '#fff'; ctx.font = '110px sans-serif'; ctx.fillText(tile.icon, 128, 100);
-          ctx.font = '900 40px "Noto Sans TC", sans-serif'; ctx.fillText(tile.name, 128, 196);
-        }
+        // 圖示圓盤
+        const cy = corner ? 230 : 210, cr = corner ? 150 : 128;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(Z / 2 + 6, cy + 8, cr, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fffdf2'; ctx.beginPath(); ctx.arc(Z / 2, cy, cr, 0, 7); ctx.fill();
+        ctx.lineWidth = 12; ctx.strokeStyle = '#111'; ctx.stroke();
+        ctx.font = `${corner ? 176 : 146}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.fillStyle = '#000'; ctx.fillText(tile.icon, Z / 2, cy + 8);
+        // 名稱色帶
+        const bw = 400, bh = 86, by = Z - 24 - bh - 14;
+        rr((Z - bw) / 2, by, bw, bh, 22); ctx.fillStyle = '#111'; ctx.fill();
+        ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = `900 ${tile.name.length >= 5 ? 54 : 64}px "Noto Sans TC", sans-serif`;
+        ctx.fillText(tile.name, Z / 2, by + bh / 2 + 3);
+        // 左上格號徽章
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(80, 80, 48, 0, 7); ctx.fill();
+        ctx.lineWidth = 8; ctx.strokeStyle = '#111'; ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.font = '900 50px Inter, sans-serif'; ctx.fillText(String(tile.num), 80, 84);
         const tex = new THREE.CanvasTexture(canvas);
         tex.anisotropy = 8;
         return tex;
@@ -1001,7 +1022,7 @@
         this.scene.add(trim);
 
         const innerGeo = new THREE.BoxGeometry(9.4, 0.24, 9.4);
-        const innerMat = new THREE.MeshStandardMaterial({ color: 0xcfe6d4, roughness: 0.85 });
+        const innerMat = new THREE.MeshStandardMaterial({ color: 0xf3ead0, roughness: 0.85 });
         const inner = new THREE.Mesh(innerGeo, innerMat);
         inner.position.y = 0.14;
         inner.receiveShadow = true;
@@ -1032,15 +1053,15 @@
           const { gx, gz } = gridCoords[idx];
           const x = gx * step - offset;
           const z = gz * step - offset;
-          this.tilePositions.push(new THREE.Vector3(x, 0.34, z));
+          this.tilePositions.push(new THREE.Vector3(x, 0.4, z));
 
           const topTex = this.createTileTexture(tile);
-          const sideMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
-          const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.35 });
+          const sideMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(tile.hex).multiplyScalar(0.7), roughness: 0.5 });
+          const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.4, emissive: 0xffffff, emissiveMap: topTex, emissiveIntensity: 0.38 });
 
-          const tileGeo = new THREE.BoxGeometry(2.26, 0.28, 2.26);
+          const tileGeo = new THREE.BoxGeometry(2.26, 0.4, 2.26);
           const mesh = new THREE.Mesh(tileGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
-          mesh.position.set(x, 0.2, z);
+          mesh.position.set(x, 0.2, z);   // 頂面 y=0.4
           mesh.receiveShadow = true;
           mesh.castShadow = true;
           mesh.userData = { tileIndex: idx, baseY: 0.2 };
@@ -1050,7 +1071,7 @@
           const glowGeo = new THREE.BoxGeometry(2.38, 0.08, 2.38);
           const glowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0 });
           const glow = new THREE.Mesh(glowGeo, glowMat);
-          glow.position.set(x, 0.33, z);
+          glow.position.set(x, 0.43, z);
           this.scene.add(glow);
           this.tileGlows.push(glow);
         });
@@ -1362,6 +1383,11 @@
         label.position.y = 2.6;
         group.add(label);
         return group;
+      }
+
+      isMoving() {
+        for (const [, t] of this.playerTokens) if (t.hopQueue.length > 0 || t.hopProgress < 1) return true;
+        return false;
       }
 
       getTileSlotPosition(tileIdx, slotIdx, totalOnTile) {
@@ -1699,6 +1725,10 @@
     }
 
     const board3D = new Monopoly3DEngine('three-container');
+
+    document.getElementById('three-container').addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('#game-sidebar, button')) toggleSidebar(false);
+    });
 
     window.setCameraMode = (mode) => {
       const activePlayer = currentRoom?.players?.[currentRoom.currentTurnIndex];
@@ -2872,13 +2902,21 @@
       if (isNewEvent) {
         lastEventTimestamp = ev.timestamp;
         flipper.classList.remove('is-flipped');
-        setTimeout(() => {
-          if (currentRoom?.turnPhase === 'showing_card' && currentRoom?.activeEvent?.timestamp === ev.timestamp) {
+        const stillCurrent = () => currentRoom?.turnPhase === 'showing_card' && currentRoom?.activeEvent?.timestamp === ev.timestamp;
+        const showWhenLanded = (waited) => {
+          if (!stillCurrent()) return;
+          if (board3D.isMoving() && waited < 12000) return setTimeout(() => showWhenLanded(waited + 150), 150);
+          setTimeout(() => {              // 落地後停頓一下，再翻牌
+            if (!stillCurrent()) return;
             overlay.classList.remove('hidden');
             SFX.playCard();
             setTimeout(() => flipper.classList.add('is-flipped'), ev.kind === 'tile' ? 180 : 480);
-          }
-        }, 700);
+          }, 650);
+        };
+        setTimeout(() => showWhenLanded(0), 200);
+      } else if (board3D.isMoving()) {
+        overlay.classList.add('hidden');
+        setTimeout(() => { if (currentRoom && currentRoom.status === 'playing') checkActiveEventModal(); }, 400);
       } else {
         overlay.classList.remove('hidden');
         flipper.classList.add('is-flipped');
@@ -2902,20 +2940,20 @@
     const CHARACTER_GLB_MODELS = {
       '🎅': { url: './models/santa.glb', height: 1.75, yOffset: 0, rotationY: 0 },
       '🤶': { url: './models/mrs_santa.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🦌': { url: './models/reindeer.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '⛄': { url: './models/snowman.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🎄': { url: './models/christmas_tree.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🎁': { url: './models/gift_box.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🧸': { url: './models/teddy_bear.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🦌': { url: './models/reindeer.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '⛄': { url: './models/snowman.glb', height: 1.42, yOffset: 0, rotationY: 0 },
+      '🎄': { url: './models/christmas_tree.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🎁': { url: './models/gift_box.glb', height: 1.55, yOffset: 0, rotationY: 0 },
+      '🧸': { url: './models/teddy_bear.glb', height: 1.42, yOffset: 0, rotationY: 0 },
       '🦊': { url: './models/fox.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🐱': { url: './models/cat.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🐱': { url: './models/cat.glb', height: 1.56, yOffset: 0, rotationY: 0 },
       '🐶': { url: './models/dog.glb', height: 1.48, yOffset: 0, rotationY: 0 },
-      // '🦄': { url: './models/unicorn.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '🐸': { url: './models/frog.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🦄': { url: './models/unicorn.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🐸': { url: './models/frog.glb', height: 1.63, yOffset: 0, rotationY: 0 },
       '🐧': { url: './models/penguin.glb', height: 1.52, yOffset: 0, rotationY: 0 },
-      // '🦖': { url: './models/dino.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '👻': { url: './models/ghost.glb', height: 1.75, yOffset: 0, rotationY: 0 },
-      // '👑': { url: './models/king.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🦖': { url: './models/dino.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '👻': { url: './models/ghost.glb', height: 1.41, yOffset: 0, rotationY: 0 },
+      '👑': { url: './models/king.glb', height: 0.92, yOffset: 0, rotationY: 0 },
     };
     const glbLoader = (window.THREE && THREE.GLTFLoader && location.protocol !== 'file:') ? new THREE.GLTFLoader() : null;
     if (glbLoader && THREE.DRACOLoader) {
@@ -3464,10 +3502,12 @@
 
     window.setDiceCount = (n) => { diceCount = n; renderGameUI(); SFX.playHop(); };
 
-    window.toggleSidebar = () => {
-      const open = document.getElementById('game-sidebar').classList.toggle('open');
+    window.toggleSidebar = (force) => {
+      const sb = document.getElementById('game-sidebar');
+      const open = sb.classList.toggle('open', typeof force === 'boolean' ? force : undefined);
       document.getElementById('sidebar-toggle').textContent = open ? '✕ 關閉' : '🎁 玩家';
     };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleSidebar(false); });
 
     window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
 
