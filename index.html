@@ -187,6 +187,11 @@
     .showcase-plaque { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; white-space: nowrap; pointer-events: none;
       background: linear-gradient(#f9d85a, #d9a21b); color: #3a1a00; font-weight: 900; font-size: 14px; padding: 3px 16px; border: 2px solid #111; border-radius: 8px; }
     .showcase-hint { position: absolute; top: 10px; right: 10px; z-index: 3; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.65); pointer-events: none; }
+    /* ===== Event card countdown ===== */
+    @keyframes urgentPulse { from { box-shadow: inset 0 0 70px rgba(220,38,38,.25); } to { box-shadow: inset 0 0 150px rgba(220,38,38,.7); } }
+    #modal-card-overlay.urgent { animation: urgentPulse .5s ease-in-out infinite alternate; }
+    @keyframes numPop { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
+    .cd-pop { animation: numPop .25s ease-out; }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-300 selection:text-red-950">
@@ -671,7 +676,16 @@
               卡片詳細說明內容
             </p>
           </div>
-          <div id="card-action-area" class="mt-5 flex flex-col gap-2"></div>
+          <div id="card-countdown" class="mt-4 hidden">
+            <div class="flex items-end justify-between mb-1 font-black">
+              <span id="card-countdown-label" class="text-xs text-gray-600">⏱ 時間到自動換下一位</span>
+              <span id="card-countdown-sec" class="tabular-nums text-2xl leading-none text-emerald-700">12</span>
+            </div>
+            <div class="h-3 rounded-full bg-gray-200 overflow-hidden border-2 border-gray-800">
+              <div id="card-countdown-bar" class="h-full rounded-full bg-emerald-500" style="width:100%"></div>
+            </div>
+          </div>
+          <div id="card-action-area" class="mt-3 flex flex-col gap-2"></div>
         </div>
       </div>
     </div>
@@ -886,6 +900,9 @@
         this.playTone(440, 'sawtooth', 0.1, 0.08, 0);
         this.playTone(660, 'sawtooth', 0.12, 0.08, 0.08);
         this.playTone(554, 'triangle', 0.18, 0.1, 0.16);
+      }
+      playTick(sec) {
+        this.playTone(sec <= 3 ? 1320 : 990, 'square', 0.05, 0.07, 0);
       }
       playJail() {
         this.playTone(98, 'square', 0.35, 0.2, 0);
@@ -3249,12 +3266,93 @@
       document.getElementById('modal-tile-info').classList.remove('hidden');
     }
 
+
+    /* ============================================================
+       EVENT CARD COUNTDOWN (事件卡倒數：沒按就自動換下一位)
+       ============================================================ */
+    let evCd = null;
+    const EV_AUTO_EFFECT = ['shift_left', 'shift_right', 'shuffle', 'shuffle_opened', 'swap_last', 'swap_shield_most', 'move_back_3', 'move_forward_2'];
+    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', ...EV_AUTO_EFFECT];
+
+    function stopEventCountdown() {
+      if (evCd && evCd.timer) clearInterval(evCd.timer);
+      evCd = null;
+      const box = document.getElementById('card-countdown');
+      if (box) box.classList.add('hidden');
+      const ov = document.getElementById('modal-card-overlay');
+      if (ov) ov.classList.remove('urgent');
+    }
+
+    function forcedSwapTarget(ev) {
+      const rk = rankOf(currentRoom.players), others = rk.filter(p => p.uid !== ev.actorUid);
+      if (!others.length) return null;
+      if (ev.effect === 'swap_last') return rk[rk.length - 1].uid === ev.actorUid ? others[0] : others[others.length - 1];
+      return [...others].sort((a, b) => b.shields - a.shields)[0];
+    }
+
+    async function autoResolveEvent(ev) {
+      const e = ev.effect;
+      if (e === 'shift_left') return shiftAllGifts('left', true);
+      if (e === 'shift_right') return shiftAllGifts('right', true);
+      if (e === 'shuffle') return shuffleUnopenedGifts(true);
+      if (e === 'shuffle_opened') return shuffleOpenedGifts(true);
+      if (e === 'move_back_3') return triggerCardMove(-3);
+      if (e === 'move_forward_2') return triggerCardMove(2);
+      if (e === 'swap_last' || e === 'swap_shield_most') {
+        const t = forcedSwapTarget(ev);
+        if (t) return forcedSwap(ev.actorUid, t.uid);
+      }
+      return completeTurn();
+    }
+
+    function startEventCountdown(ev) {
+      if (evCd && evCd.ts === ev.timestamp) return;
+      stopEventCountdown();
+      const dur = EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
+      const now = performance.now();
+      evCd = { ts: ev.timestamp, dur, deadline: now + dur * 1000, lastTick: now, lastSec: dur + 1, fired: false, timer: null };
+      document.getElementById('card-countdown').classList.remove('hidden');
+      document.getElementById('card-countdown-label').textContent = EV_AUTO_EFFECT.includes(ev.effect) ? '⏱ 時間到自動執行並換下一位' : '⏱ 時間到自動換下一位';
+      evCd.timer = setInterval(tickEventCountdown, 100);
+      tickEventCountdown();
+    }
+
+    function tickEventCountdown() {
+      if (!evCd || !currentRoom) return stopEventCountdown();
+      const ev = currentRoom.activeEvent;
+      if (!ev || ev.timestamp !== evCd.ts || currentRoom.turnPhase !== 'showing_card') return stopEventCountdown();
+      const now = performance.now(), dt = now - evCd.lastTick; evCd.lastTick = now;
+      const swapOpen = !document.getElementById('modal-swap-gifts').classList.contains('hidden');
+      if (swapOpen) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
+      const remain = Math.max(0, (evCd.deadline - now) / 1000), sec = Math.ceil(remain);
+      const secEl = document.getElementById('card-countdown-sec'), bar = document.getElementById('card-countdown-bar');
+      const urgent = remain <= 5, mid = remain <= evCd.dur * 0.5;
+      bar.style.width = (remain / evCd.dur * 100).toFixed(1) + '%';
+      bar.className = 'h-full rounded-full ' + (urgent ? 'bg-red-600' : mid ? 'bg-amber-500' : 'bg-emerald-500');
+      secEl.className = 'tabular-nums text-2xl leading-none ' + (urgent ? 'text-red-600' : mid ? 'text-amber-600' : 'text-emerald-700');
+      document.getElementById('modal-card-overlay').classList.toggle('urgent', urgent && remain > 0);
+      if (sec !== evCd.lastSec) {
+        evCd.lastSec = sec; secEl.textContent = sec;
+        if (urgent) { secEl.classList.remove('cd-pop'); void secEl.offsetWidth; secEl.classList.add('cd-pop'); if (sec > 0 && !SFX.muted) SFX.playTick(sec); }
+      }
+      if (remain <= 0 && !evCd.fired) {
+        const over = now - evCd.deadline;
+        const isActor = ev.actorUid === currentUser.uid;
+        if ((isActor && over >= 0) || (isHost() && over >= 4000)) {       // 本人優先，關主 4 秒後備援
+          evCd.fired = true;
+          showToast('⏰ 時間到！自動換下一位', 'info');
+          autoResolveEvent(ev).catch(err => console.error('[auto-resolve]', err));
+        }
+      }
+    }
+
     function checkActiveEventModal() {
       const ev = currentRoom.activeEvent;
       const overlay = document.getElementById('modal-card-overlay');
 
       if (!ev || currentRoom.turnPhase !== 'showing_card') {
         overlay.classList.add('hidden');
+        stopEventCountdown();
         return;
       }
 
@@ -3321,7 +3419,7 @@
             if (!stillCurrent()) return;
             overlay.classList.remove('hidden');
             SFX.playCard();
-            setTimeout(() => flipper.classList.add('is-flipped'), ev.kind === 'tile' ? 180 : 480);
+            setTimeout(() => { flipper.classList.add('is-flipped'); if (stillCurrent()) startEventCountdown(ev); }, ev.kind === 'tile' ? 180 : 480);
           }, 650);
         };
         setTimeout(() => showWhenLanded(0), 200);
@@ -3331,6 +3429,7 @@
       } else {
         overlay.classList.remove('hidden');
         flipper.classList.add('is-flipped');
+        startEventCountdown(ev);
       }
     }
 
