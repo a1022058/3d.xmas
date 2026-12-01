@@ -158,6 +158,12 @@
     .mono-logo { display: inline-block; background: #d4141c; color: #fff; font-weight: 900; letter-spacing: .12em; padding: .3em 1.1em; border: 5px solid #111; border-radius: .4rem; box-shadow: 0 0 0 4px #fff, 10px 10px 0 rgba(0,0,0,.5); transform: rotate(-2deg); text-shadow: 3px 3px 0 #111; }
 
     /* ===== Fullscreen game layout ===== */
+    #invite-bar { display: none; }
+    body.invite-mode #invite-bar { display: block; }
+    body.invite-mode #landing-actions, body.invite-mode #landing-desc, body.invite-mode #landing-badges { display: none; }
+    body.invite-mode #view-landing { padding-bottom: 130px; }
+    @keyframes shakeIt { 0%,100% { transform: rotate(0) translateX(0); } 20% { transform: rotate(-9deg) translateX(-4px); } 40% { transform: rotate(8deg) translateX(4px); } 60% { transform: rotate(-7deg) translateX(-3px); } 80% { transform: rotate(6deg) translateX(3px); } }
+    .shake-anim { display: inline-block; animation: shakeIt .35s infinite; }
     .scard { position: relative; cursor: pointer; border-radius: 1rem; padding: .75rem .4rem; text-align: center; background: repeating-linear-gradient(45deg,#fff7ed 0 10px,#ffedd5 10px 20px); border: 3px solid var(--pc,#dc2626); box-shadow: 0 4px 12px rgba(0,0,0,.15); transition: transform .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
     .scard:active { transform: scale(.97); }
     .scard.sc-sel { box-shadow: 0 0 0 4px #f59e0b, 0 8px 18px rgba(0,0,0,.28); transform: translateY(-3px); }
@@ -257,6 +263,15 @@
     </div>
   </div>
 
+  <div id="gift-moves-overlay" class="hidden fixed inset-0 z-[121] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3" onclick="hideGiftMoves()">
+    <div class="table-card rounded-3xl w-full max-w-md max-h-[90vh] flex flex-col p-4 border-2 border-amber-400" onclick="event.stopPropagation()">
+      <h3 id="gift-moves-title" class="text-xl font-black text-red-800 text-center"></h3>
+      <p id="gift-moves-sub" class="text-xs font-bold text-gray-600 text-center mt-1"></p>
+      <div id="gift-moves-rows" class="mt-3 space-y-2 overflow-y-auto custom-scroll pr-1"></div>
+      <button onclick="hideGiftMoves()" class="mt-3 w-full py-2.5 rounded-xl bg-gradient-to-r from-red-700 to-emerald-700 text-white font-black text-sm shadow">知道了，開始傳！</button>
+    </div>
+  </div>
+
   <div id="gift-reveal-overlay" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onclick="hideGiftReveal()">
     <div class="animate-shield-pop bg-gradient-to-br from-rose-400 via-red-500 to-amber-400 p-1.5 rounded-3xl shadow-2xl max-w-sm w-full">
       <div class="bg-white text-center rounded-[1.3rem] p-6">
@@ -267,6 +282,15 @@
         <div id="gift-reveal-owner" class="text-sm font-black text-emerald-700 mt-3"></div>
         <div class="text-[11px] text-gray-400 mt-3">點一下關閉</div>
       </div>
+    </div>
+  </div>
+
+  <div id="modal-shield-ask" class="hidden fixed inset-0 z-[125] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="table-card rounded-3xl max-w-sm w-full p-5 text-center border-2 border-amber-400">
+      <div class="text-5xl mb-1">🛡️</div>
+      <h3 class="text-xl font-black text-red-800">有人要強制換你的禮物！</h3>
+      <p class="text-xs font-bold text-gray-500 mt-1">要用免死金牌擋下嗎？剩 <span id="shield-ask-sec" class="tabular-nums text-red-600 text-base">10</span> 秒，沒選就視為接受</p>
+      <div id="shield-ask-body" class="mt-3 space-y-3"></div>
     </div>
   </div>
 
@@ -344,7 +368,7 @@
     <!-- ==================== VIEW 1: LANDING / JOIN / CREATE ==================== -->
     <section id="view-landing" class="max-w-4xl mx-auto">
       <div class="text-center mb-6 sm:mb-8">
-        <div class="inline-flex items-center gap-2 bg-amber-400/20 text-amber-200 border border-amber-300/50 px-4 py-1 rounded-full text-xs sm:text-sm font-bold mb-3 shadow-md">
+        <div id="landing-badges" class="inline-flex items-center gap-2 bg-amber-400/20 text-amber-200 border border-amber-300/50 px-4 py-1 rounded-full text-xs sm:text-sm font-bold mb-3 shadow-md">
           <span>🎲 真正 3D 立體大富翁棋盤</span>
           <span>•</span>
           <span>🎄 發光聖誕樹與飄雪</span>
@@ -353,7 +377,7 @@
         </div>
         <h2 class="mono-logo text-3xl sm:text-6xl mb-5">聖誕大富翁</h2>
         <p class="text-amber-200 font-black text-lg sm:text-2xl mb-3 tracking-widest">交換禮物大亂鬥</p>
-        <p class="text-emerald-100/85 text-sm sm:text-base max-w-xl mx-auto">
+        <p id="landing-desc" class="text-emerald-100/85 text-sm sm:text-base max-w-xl mx-auto">
           每人先盲抽一份未拆禮物，在立體 3D 聖誕大富翁棋盤上擲骰跳躍！拆箱、左傳右傳、強盜搶劫、任意門與免死金牌，撐到最後一秒拿到手上的才是你的！
         </p>
       </div>
@@ -392,7 +416,7 @@
       </div>
 
       <!-- Action Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div id="landing-actions" class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div class="bg-gradient-to-br from-red-800 via-red-900 to-red-950 text-white rounded-3xl p-6 shadow-2xl border-2 border-amber-400/70 flex flex-col justify-between relative overflow-hidden">
           <div class="absolute -right-6 -top-6 text-8xl opacity-15 select-none">👑</div>
           <div>
@@ -425,6 +449,19 @@
       </div>
     </section>
 
+    <div id="invite-bar" class="fixed bottom-0 left-0 right-0 z-40 px-3 pt-6 pb-3 bg-gradient-to-t from-black/80 via-black/50 to-transparent">
+      <div class="max-w-xl mx-auto bg-emerald-900 border-2 border-emerald-300 rounded-2xl p-2.5 shadow-2xl">
+        <div class="flex items-center gap-2">
+          <div class="shrink-0 pl-1">
+            <div class="text-[10px] font-bold text-emerald-200">邀請房號</div>
+            <div id="invite-bar-code" class="font-mono font-black text-amber-300 text-lg tracking-widest leading-none">-----</div>
+          </div>
+          <button onclick="joinRoom()" class="flex-1 min-w-0 py-3 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 font-black text-base shadow transition active:scale-95">🚀 立即加入派對</button>
+        </div>
+        <div class="text-center mt-1.5"><button onclick="exitInviteMode()" class="text-[11px] font-bold text-emerald-200 underline">不是要加入？改成建立房間</button></div>
+      </div>
+    </div>
+
     <!-- ==================== VIEW 2: LOBBY ==================== -->
     <section id="view-lobby" class="hidden max-w-5xl mx-auto">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -455,7 +492,7 @@
             </p>
             <div class="flex gap-2">
               <input id="input-public-share-url" type="url" placeholder="貼上公開分享連結 (https://...)"
-                class="flex-1 px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-gray-800 font-medium text-xs outline-none focus:border-red-500" />
+                class="flex-1 min-w-0 w-full px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-gray-800 font-medium text-xs outline-none focus:border-red-500" />
               <button type="button" onclick="savePublicShareUrl()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-black text-xs shrink-0 transition active:scale-95">
                 儲存連結
               </button>
@@ -471,6 +508,12 @@
 
           <div id="lobby-player-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto custom-scroll pr-1"></div>
 
+          <div class="mt-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 leading-relaxed">
+            <div class="font-black mb-0.5">🪑 座位與順序</div>
+            請<b>依上面的順序（#1、#2、#3…）順時針圍坐</b>，每個人的「左手邊」就是下一位。
+            「全員左傳」＝把禮物遞給左手邊的人，「右傳」則相反。<span class="host-only-hint">關主可用 ▲▼ 調整順序，配合現場座位。</span>
+          </div>
+
           <div id="gift-register-box" class="mt-4 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300">
             <div class="flex items-center justify-between mb-1">
               <div class="font-black text-emerald-900 text-sm">🎁 登記我買的禮物</div>
@@ -479,9 +522,9 @@
             <p class="text-xs text-emerald-900/80 mb-2 leading-relaxed">寫下你帶來的禮物是什麼（拆開前不會公開）。登記後會得到一個<b>貼紙編號</b>，請貼在實體禮物上放到桌上；開局後系統會告訴你要拿哪個編號。</p>
             <div class="flex gap-2">
               <input id="input-my-gift-name" type="text" maxlength="20" placeholder="例如：暖手寶、馬克杯..."
-                class="flex-1 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-gray-800 font-bold text-sm outline-none focus:border-emerald-600"
+                class="flex-1 min-w-0 w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white text-gray-800 font-bold text-sm outline-none focus:border-emerald-600"
                 onkeydown="if(event.key==='Enter')registerMyGift()" />
-              <button type="button" onclick="registerMyGift()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shrink-0 transition active:scale-95">登記</button>
+              <button type="button" onclick="registerMyGift()" class="px-3 sm:px-4 py-2 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shrink-0 transition active:scale-95">登記</button>
             </div>
             <div id="my-gift-no-hint" class="mt-2 text-sm font-black text-emerald-900"></div>
           </div>
@@ -534,6 +577,18 @@
                   <button type="button" onclick="updateHostSetting('targetRounds', 3)" data-rounds="3" class="rounds-opt-btn py-2 rounded-xl border font-bold text-sm">3 回合</button>
                   <button type="button" onclick="updateHostSetting('targetRounds', 5)" data-rounds="5" class="rounds-opt-btn py-2 rounded-xl border font-bold text-sm">5 回合</button>
                   <button type="button" onclick="updateHostSetting('targetRounds', 8)" data-rounds="8" class="rounds-opt-btn py-2 rounded-xl border font-bold text-sm">8 回合</button>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                <div class="text-sm font-black text-sky-900">⏱ 擲骰倒數</div>
+                <div class="text-xs text-sky-800/80 mb-2">輪到的人超過時間沒擲骰，系統會自動幫他擲</div>
+                <div class="grid grid-cols-5 gap-1.5">
+                  <button type="button" onclick="updateHostSetting('rollSeconds', 0)" data-roll="0" class="roll-opt-btn py-2 rounded-xl border font-bold text-xs">關閉</button>
+                  <button type="button" onclick="updateHostSetting('rollSeconds', 20)" data-roll="20" class="roll-opt-btn py-2 rounded-xl border font-bold text-xs">20 秒</button>
+                  <button type="button" onclick="updateHostSetting('rollSeconds', 30)" data-roll="30" class="roll-opt-btn py-2 rounded-xl border font-bold text-xs">30 秒</button>
+                  <button type="button" onclick="updateHostSetting('rollSeconds', 45)" data-roll="45" class="roll-opt-btn py-2 rounded-xl border font-bold text-xs">45 秒</button>
+                  <button type="button" onclick="updateHostSetting('rollSeconds', 60)" data-roll="60" class="roll-opt-btn py-2 rounded-xl border font-bold text-xs">60 秒</button>
                 </div>
               </div>
 
@@ -609,6 +664,7 @@
                 <span id="turn-player-avatar" class="text-base">🎅</span>
                 <span id="turn-player-name" class="font-black text-amber-300 max-w-[90px] sm:max-w-[140px] truncate">玩家</span>
               </div>
+              <div id="roll-cd-badge" class="hidden dark-glass px-3 py-1 rounded-full text-xs font-black text-amber-100">⏱ <span id="roll-cd-sec" class="tabular-nums text-base">30</span> <span id="roll-cd-label">秒內擲骰</span></div>
               <div id="dice-count-picker" class="dark-glass rounded-full p-1 flex gap-1">
                 <button data-n="1" onclick="setDiceCount(1)" class="dice-n">1 顆</button>
                 <button data-n="2" onclick="setDiceCount(2)" class="dice-n">2 顆</button>
@@ -904,7 +960,7 @@
       { id: 10, num: 11, icon: '➡️', name: '全員右傳', hex: '#4f46e5', type: 'shift_right', desc: '所有人手上的禮物往右／上一位傳！可使用按鈕一鍵同步紀錄。' },
       { id: 11, num: 12, icon: '❓', name: '機會', hex: '#d97706', type: 'chance', desc: '抽一張【機會卡】，好運降臨！' },
       { id: 12, num: 13, icon: '✌️', name: '猜拳 PK', hex: '#db2777', type: 'rps', desc: '指定場上一人猜拳決勝負！贏家可以決定要不要互換禮物！' },
-      { id: 13, num: 14, icon: '🌪️', name: '大風吹', hex: '#6d28d9', type: 'shuffle', desc: '所有「還沒拆禮物」的人，把禮物放回中間重新盲抽！（可一鍵同步洗牌）' },
+      { id: 13, num: 14, icon: '🌪️', name: '大風吹', hex: '#6d28d9', type: 'shuffle', desc: '所有「還沒拆禮物」的人，由系統指定誰把禮物換給誰！（每個人都會換到別人的）' },
       { id: 14, num: 15, icon: '⚡', name: '命運', hex: '#7c3aed', type: 'fate', desc: '抽一張【命運卡】，是福是禍看天意！' },
       { id: 15, num: 16, icon: '🛡️', name: '安全屋', hex: '#10b981', type: 'safe', desc: '沒事發生，呼～安全喘口氣休息一下！' },
       { id: 16, num: 17, icon: '🚪', name: '任意門', hex: '#c026d3', type: 'portal', desc: '直接點選 3D 棋盤上「任意一格」瞬間飛過去，並立刻執行該格效果！' },
@@ -916,7 +972,7 @@
     const CHANCE_CARDS = [
       { id: 'c1', icon: '🎲', title: '連莊好手氣！', desc: '系統自動給予你【再擲一次骰子】的權利！繼續衝刺吧！', effect: 'extra_roll' },
       { id: 'c2', icon: '🎁', title: '強制開箱令', desc: '指定場上任意一位玩家，逼他現在立刻拆開手上的禮物給大家看！', effect: 'force_open' },
-      { id: 'c3', icon: '🕵️', title: '盲盒偵探 10 秒', desc: '你可以偷摸、搖晃場上所有未拆禮物 10 秒鐘，並挑選一份跟你交換！', effect: 'swap_prompt' },
+      { id: 'c3', icon: '🕵️', title: '盲盒偵探 10 秒', desc: '你可以偷摸、搖晃場上所有未拆禮物 10 秒鐘，並挑選一份跟你交換！', effect: 'shake' },
       { id: 'c4', icon: '🛡️', title: '天降免死金牌', desc: '恭喜獲得【🛡️ 免死金牌】+1！關鍵時刻可以擋下一次搶劫或強制交換！', effect: 'add_shield' },
       { id: 'c5', icon: '✌️', title: '隔山觀虎鬥', desc: '指定場上另外兩人猜拳，輸家必須把禮物跟贏家強制互換！', effect: 'swap_prompt' },
       { id: 'c6', icon: '↔️', title: '左右逢源', desc: '你可以直接跟順序在你「左邊」或「右邊」任選一位玩家互換禮物！', effect: 'swap_prompt' },
@@ -2000,8 +2056,16 @@
             token.slotPos = targetVec;
             if (token.currentTile !== p.position) {
               const diff = (p.position - token.currentTile + 20) % 20;
+              const back = (token.currentTile - p.position + 20) % 20;
               const steps = [];
-              if (diff > 0 && diff <= 18) {
+              if (p.moveDir === -1 && back > 0 && back <= 18) {            // 倒退：沿著格子一格一格往回走
+                for (let s = 1; s <= back; s++) {
+                  const nextT = (token.currentTile - s + 20) % 20;
+                  steps.push(s === back ? targetVec : this.tilePositions[nextT].clone());
+                }
+              } else if (p.moveDir === 0) {                                  // 任意門／重置：直接飛過去
+                steps.push(targetVec);
+              } else if (diff > 0 && diff <= 18) {
                 for (let s = 1; s <= diff; s++) {
                   const nextT = (token.currentTile + s) % 20;
                   steps.push(s === diff ? targetVec : this.tilePositions[nextT].clone());
@@ -2329,7 +2393,7 @@
     let timerInterval = null;
     let lastEventTimestamp = 0;
     let lastShieldBroadcastTs = 0;
-    let lastGiftRevealId = null, lastGiftPeekId = null, giftRevealTimer = null;
+    let lastGiftRevealId = null, lastGiftPeekId = null, lastGiftMovesId = null, giftRevealTimer = null, giftMovesTimer = null;
     let startWarned = false, proxyGiftUid = null, peekState = { ts: 0, n: 0, seen: new Set() }, pickMode = null;
     let editingGiftUid = null;
     let editingGiftOpened = false;
@@ -2683,6 +2747,8 @@
       showToast(val ? '公開分享連結已儲存！現在可直接複製邀請給朋友' : '已清除自訂連結', 'success');
     };
 
+    window.exitInviteMode = () => { document.body.classList.remove('invite-mode'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
     function checkInviteUrlParam() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -2692,6 +2758,8 @@
           if (cleanCode.length >= 4) {
             const roomInput = document.getElementById('input-room-code');
             if (roomInput) roomInput.value = cleanCode;
+            document.body.classList.add('invite-mode');
+            const ib = document.getElementById('invite-bar-code'); if (ib) ib.textContent = cleanCode;
             showToast(`已自動帶入邀請房號 ${cleanCode}，輸入暱稱即可加入！`, 'success');
             const nickInput = document.getElementById('input-nickname');
             if (nickInput) nickInput.focus();
@@ -2706,7 +2774,11 @@
     window.createRoom = async () => {
       if (!currentUser || (!useP2PMode && !db)) return showToast('尚未完成伺服器連線，請稍候...', 'error');
       const nickname = document.getElementById('input-nickname').value.trim();
-      if (!nickname) return showToast('請先輸入你的派對暱稱！', 'error');
+      if (!nickname) {
+        const ni = document.getElementById('input-nickname');
+        if (ni) { ni.scrollIntoView({ behavior: 'smooth', block: 'center' }); ni.focus(); }
+        return showToast('請先輸入你的派對暱稱！', 'error');
+      }
 
       SFX.init();
       const code = generateRoomCode();
@@ -2722,7 +2794,8 @@
           targetLaps: 2,
           targetRounds: 5,
           autoFinalMinute: true,
-          noShieldFinalMinute: false
+          noShieldFinalMinute: false,
+          rollSeconds: 30
         },
         gameStartedAt: null,
         timerEndAt: null,
@@ -2845,7 +2918,11 @@
       if (!currentUser || (!useP2PMode && !db)) return showToast('尚未完成伺服器連線，請稍候...', 'error');
       const nickname = document.getElementById('input-nickname').value.trim();
       const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-      if (!nickname) return showToast('請先輸入你的派對暱稱！', 'error');
+      if (!nickname) {
+        const ni = document.getElementById('input-nickname');
+        if (ni) { ni.scrollIntoView({ behavior: 'smooth', block: 'center' }); ni.focus(); }
+        return showToast('請先輸入你的派對暱稱！', 'error');
+      }
       if (!code || code.length < 4) return showToast('請輸入正確的房間代碼！', 'error');
 
       SFX.init();
@@ -3012,6 +3089,7 @@
       document.getElementById('leave-room-btn').classList.remove('hidden');
 
       document.getElementById('view-landing').classList.add('hidden');
+      document.body.classList.remove('invite-mode');
       document.body.classList.toggle('game-active', currentRoom.status === 'playing');
       document.getElementById('view-lobby').classList.toggle('hidden', currentRoom.status !== 'lobby');
       document.getElementById('view-game').classList.toggle('hidden', currentRoom.status !== 'playing');
@@ -3081,6 +3159,8 @@
             </div>
           </div>
           <div class="flex items-center shrink-0">
+            ${hostFlag ? `<button onclick="movePlayer('${p.uid}',-1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs ${idx === 0 ? 'opacity-30' : ''}" title="往前移">▲</button>
+            <button onclick="movePlayer('${p.uid}',1)" ${idx === currentRoom.players.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs mr-1 ${idx === currentRoom.players.length - 1 ? 'opacity-30' : ''}" title="往後移">▼</button>` : ''}
             ${hostFlag && p.isProxy ? `<button onclick="openProxyGiftModal('${p.uid}')" class="text-xs text-emerald-700 hover:text-emerald-900 font-bold px-2 py-1">登記禮物</button>` : ''}
             ${hostFlag && p.uid !== currentRoom.hostUid ? `<button onclick="removeLobbyPlayer('${p.uid}')" class="text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1">移除</button>` : ''}
           </div>
@@ -3117,6 +3197,11 @@
       document.querySelectorAll('.rounds-opt-btn').forEach(btn => {
         const val = Number(btn.dataset.rounds);
         btn.className = `rounds-opt-btn py-2 rounded-xl border font-bold text-sm transition ${s.targetRounds === val ? 'bg-purple-600 text-white border-purple-700' : 'bg-white text-gray-700 border-purple-200'}`;
+      });
+
+      document.querySelectorAll('.roll-opt-btn').forEach(btn => {
+        const val = Number(btn.dataset.roll), cur = s.rollSeconds === undefined ? 30 : s.rollSeconds;
+        btn.className = `roll-opt-btn py-2 rounded-xl border font-bold text-xs transition ${cur === val ? 'bg-sky-600 text-white border-sky-700' : 'bg-white text-gray-700 border-sky-200'}`;
       });
 
       const autoBtn = document.getElementById('toggle-auto-final');
@@ -3188,6 +3273,16 @@
       closeModal('modal-gift-register');
     };
 
+    window.movePlayer = async (uid, dir) => {
+      if (!isHost() || !currentRoom || currentRoom.status !== 'lobby') return;
+      const arr = [...currentRoom.players];
+      const i = arr.findIndex(p => p.uid === uid), j = i + dir;
+      if (i < 0 || j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      await syncUpdateRoom({ players: arr });
+      SFX.playHop();
+    };
+
     window.removeLobbyPlayer = async (uid) => {
       if (!isHost() || !currentRoom) return;
       await syncUpdateRoom({
@@ -3242,6 +3337,8 @@
         giftRegistry: newReg,
         giftReveal: null,
         giftPeek: null,
+        giftMoves: null,
+        pendingSwap: null,
         gameStartedAt: now,
         timerEndAt,
         currentTurnIndex: 0,
@@ -3371,6 +3468,7 @@
                   ${p.gift.opened ? '🎁 已拆封' : '🔒 未拆封'}
                 </span>
                 <span class="text-xs font-bold text-gray-700 truncate">${escapeHtml(p.gift.label)}</span>
+                ${peekedName(currentUser.uid, p.gift) ? `<span class="text-[10px] font-black text-teal-700 truncate">👀 ${escapeHtml(peekedName(currentUser.uid, p.gift))}</span>` : ''}
               </div>
               ${canEdit ? `
                 <button onclick="openEditGiftModal('${p.uid}')" class="text-xs font-bold text-emerald-700 hover:bg-emerald-100 px-2 py-1 rounded-lg transition shrink-0">
@@ -3463,6 +3561,49 @@
     /* ============================================================
        8. DICE ROLL, MOVEMENT & CARDS
        ============================================================ */
+    /* ---------- 擲骰倒數：沒擲就自動幫他擲 ---------- */
+    let rollCd = null;
+    function tickRollCountdown() {
+      const badge = document.getElementById('roll-cd-badge');
+      const secs = currentRoom && currentRoom.settings ? (currentRoom.settings.rollSeconds === undefined ? 30 : currentRoom.settings.rollSeconds) : 0;
+      if (!currentRoom || currentRoom.status !== 'playing' || !['waiting_roll', 'choosing_portal'].includes(currentRoom.turnPhase) || !secs) {
+        rollCd = null; if (badge) badge.classList.add('hidden'); return;
+      }
+      const idx = currentRoom.currentTurnIndex, cp = currentRoom.players[idx];
+      if (!cp) return;
+      const portal = currentRoom.turnPhase === 'choosing_portal';
+      const key = `${currentRoom.roundNumber}:${idx}:${currentRoom.lastRoll ? currentRoom.lastRoll.id : 0}:${currentRoom.extraRollPending ? 1 : 0}:${cp.skipTurns || 0}:${portal ? 'p' : 'r'}`;
+      const now = performance.now();
+      if (!rollCd || rollCd.key !== key || rollCd.secs !== secs) rollCd = { key, secs, deadline: now + secs * 1000, last: now, lastSec: secs + 1, fired: false };
+      const dt = now - rollCd.last; rollCd.last = now;
+      if (isRollingLocal || board3D.isMoving()) rollCd.deadline += dt;       // 骰子滾動、棋子走路時暫停
+      const remain = Math.max(0, (rollCd.deadline - now) / 1000), sec = Math.ceil(remain);
+      const isActor = cp.uid === currentUser.uid || (cp.isProxy && isHost());
+      const urgent = remain <= 5;
+      badge.classList.remove('hidden');
+      badge.style.color = urgent ? '#fca5a5' : '';
+      document.getElementById('roll-cd-sec').textContent = sec;
+      document.getElementById('roll-cd-label').textContent = portal ? '秒內選擇任意門目的地' : '秒內擲骰';
+      if (sec !== rollCd.lastSec) {
+        rollCd.lastSec = sec;
+        if (urgent && isActor && sec > 0 && !SFX.muted) SFX.playTick(sec);
+      }
+      if (remain <= 0 && !rollCd.fired && !isRollingLocal) {
+        const over = now - rollCd.deadline;
+        if (isActor || (isHost() && over >= 4000)) {                     // 本人優先，關主 4 秒後備援
+          rollCd.fired = true;
+          if (portal) {
+            showToast(`⏰ ${cp.name} 沒有選任意門目的地，放棄傳送、換下一位`, 'info');
+            completeTurn();
+          } else {
+            showToast(isActor ? '⏰ 時間到！系統自動幫你擲骰' : `⏰ ${cp.name} 超時，自動擲骰`, 'info');
+            window.handleDiceAction();
+          }
+        }
+      }
+    }
+    setInterval(() => { try { tickRollCountdown(); } catch (e) { console.error('[roll-cd]', e); } }, 200);
+
     window.handleDiceAction = async () => {
       if (!currentRoom || currentRoom.status !== 'playing' || isRollingLocal) return;
       const players = [...currentRoom.players];
@@ -3525,6 +3666,7 @@
       }
 
       player.position = newPos;
+      player.moveDir = overrideTargetPos !== null ? 0 : (steps < 0 ? -1 : 1);   // 供 3D 棋子決定往前走／往後走／直接傳送
       if (newPos === 0 && !passedGo && oldPos !== 0) { passedGo = true; player.shields += 1; }
       const tile = TILES[newPos];
       const newLogs = [...(currentRoom.logs || [])];
@@ -3647,13 +3789,14 @@
        ============================================================ */
     let evCd = null;
     const EV_AUTO_EFFECT = ['open', 'open_or_other', 'return_owner', 'shift_left', 'shift_right', 'shuffle', 'shuffle_opened', 'swap_last', 'swap_shield_most', 'move_back_3', 'move_forward_2'];
-    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'force_open', 'royal', ...EV_AUTO_EFFECT];
+    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'force_open', 'royal', 'shake', ...EV_AUTO_EFFECT];
 
     function stopEventCountdown() {
       if (evCd && evCd.timer) clearInterval(evCd.timer);
       evCd = null;
       const box = document.getElementById('card-countdown');
       if (box) box.classList.add('hidden');
+      const ri = document.getElementById('card-reveal-icon'); if (ri) ri.classList.remove('shake-anim');
       const ov = document.getElementById('modal-card-overlay');
       if (ov) ov.classList.remove('urgent');
     }
@@ -3662,7 +3805,18 @@
       const rk = rankOf(currentRoom.players), others = rk.filter(p => p.uid !== ev.actorUid);
       if (!others.length) return null;
       if (ev.effect === 'swap_last') return rk[rk.length - 1].uid === ev.actorUid ? others[0] : others[others.length - 1];
-      return [...others].sort((a, b) => b.shields - a.shields)[0];
+      return shieldMostTarget(ev).t;
+    }
+
+    // 禮物磁鐵：必須真的有人持有免死金牌，且不是自己最多
+    function shieldMostTarget(ev) {
+      const ps = currentRoom.players, actor = ps.find(p => p.uid === ev.actorUid);
+      const others = ps.filter(p => p.uid !== ev.actorUid);
+      if (!others.length) return { t: null, why: '場上沒有其他玩家' };
+      const top = [...others].sort((a, b) => b.shields - a.shields)[0];
+      if (top.shields <= 0) return { t: null, why: '全場都沒有免死金牌' };
+      if (actor && actor.shields > top.shields) return { t: null, why: '你自己就是免死金牌最多的人' };
+      return { t: top };
     }
 
     async function autoResolveEvent(ev) {
@@ -3693,11 +3847,14 @@
     function startEventCountdown(ev) {
       if (evCd && evCd.ts === ev.timestamp) return;
       stopEventCountdown();
-      const dur = ev.effect === 'open' ? 15 : EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
-      const now = performance.now();
-      evCd = { ts: ev.timestamp, dur, deadline: now + dur * 1000, lastTick: now, lastSec: dur + 1, fired: false, timer: null };
+      const hasShake = ev.effect === 'shake' && currentRoom.players.some(p => p.uid !== ev.actorUid && !p.gift.opened);
+      const dur = ev.effect === 'open' ? 15 : (ev.effect === 'shake' && !hasShake) ? 12 : EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
+      const now = performance.now(), shakeMs = hasShake ? 10000 : 0;
+      evCd = { ts: ev.timestamp, dur, deadline: now + shakeMs + dur * 1000, shakeEnd: now + shakeMs, shakeDone: !hasShake, lastTick: now, lastSec: 99, fired: false, timer: null };
       document.getElementById('card-countdown').classList.remove('hidden');
-      document.getElementById('card-countdown-label').textContent = EV_AUTO_EFFECT.includes(ev.effect) ? '⏱ 時間到自動執行並換下一位' : '⏱ 時間到自動換下一位';
+      document.getElementById('card-countdown-label').textContent = hasShake ? '🫨 搖晃時間！（結束後才能挑選交換）'
+        : EV_AUTO_EFFECT.includes(ev.effect) ? '⏱ 時間到自動執行並換下一位' : '⏱ 時間到自動換下一位';
+      document.getElementById('card-reveal-icon').classList.toggle('shake-anim', hasShake);
       evCd.timer = setInterval(tickEventCountdown, 100);
       tickEventCountdown();
     }
@@ -3708,19 +3865,27 @@
       if (!ev || ev.timestamp !== evCd.ts || currentRoom.turnPhase !== 'showing_card') return stopEventCountdown();
       const now = performance.now(), dt = now - evCd.lastTick; evCd.lastTick = now;
       const swapOpen = !document.getElementById('modal-swap-gifts').classList.contains('hidden') || !document.getElementById('modal-pick-cards').classList.contains('hidden');
-      if (swapOpen) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
-      const remain = Math.max(0, (evCd.deadline - now) / 1000), sec = Math.ceil(remain);
+      if ((swapOpen && evCd.shakeDone) || (currentRoom.pendingSwap && currentRoom.pendingSwap.victims)) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
+      if (!evCd.shakeDone && now >= evCd.shakeEnd) {                          // 搖晃時間結束 → 開放挑選互換，並開始正式倒數
+        evCd.shakeDone = true; evCd.deadline = now + evCd.dur * 1000; evCd.lastSec = 99;
+        document.getElementById('card-reveal-icon').classList.remove('shake-anim');
+        document.getElementById('card-countdown-label').textContent = '⏱ 時間到自動換下一位';
+        SFX.playSwap(); checkActiveEventModal();
+      }
+      const shaking = !evCd.shakeDone;
+      const remain = shaking ? Math.max(0, (evCd.shakeEnd - now) / 1000) : Math.max(0, (evCd.deadline - now) / 1000), sec = Math.ceil(remain);
       const secEl = document.getElementById('card-countdown-sec'), bar = document.getElementById('card-countdown-bar');
-      const urgent = remain <= 5, mid = remain <= evCd.dur * 0.5;
-      bar.style.width = (remain / evCd.dur * 100).toFixed(1) + '%';
-      bar.className = 'h-full rounded-full ' + (urgent ? 'bg-red-600' : mid ? 'bg-amber-500' : 'bg-emerald-500');
-      secEl.className = 'tabular-nums text-2xl leading-none ' + (urgent ? 'text-red-600' : mid ? 'text-amber-600' : 'text-emerald-700');
+      const urgent = !shaking && remain <= 5, mid = !shaking && remain <= evCd.dur * 0.5;
+      bar.style.width = (remain / (shaking ? 10 : evCd.dur) * 100).toFixed(1) + '%';
+      bar.className = 'h-full rounded-full ' + (shaking ? 'bg-purple-500' : urgent ? 'bg-red-600' : mid ? 'bg-amber-500' : 'bg-emerald-500');
+      secEl.className = 'tabular-nums text-2xl leading-none ' + (shaking ? 'text-purple-600' : urgent ? 'text-red-600' : mid ? 'text-amber-600' : 'text-emerald-700');
       document.getElementById('modal-card-overlay').classList.toggle('urgent', urgent && remain > 0);
       if (sec !== evCd.lastSec) {
         evCd.lastSec = sec; secEl.textContent = sec;
+        if (shaking && sec > 0 && !SFX.muted) SFX.playTick(sec + 5);
         if (urgent) { secEl.classList.remove('cd-pop'); void secEl.offsetWidth; secEl.classList.add('cd-pop'); if (sec > 0 && !SFX.muted) SFX.playTick(sec); }
       }
-      if (remain <= 0 && !evCd.fired) {
+      if (!shaking && remain <= 0 && !evCd.fired) {
         const over = now - evCd.deadline;
         const isActor = ev.actorUid === currentUser.uid;
         if ((isActor && over >= 0) || (isHost() && over >= 4000)) {       // 本人優先，關主 4 秒後備援
@@ -3771,9 +3936,9 @@
         if (giftHtml) {
           buttonsHtml += giftHtml;
         } else if (ev.effect === 'shift_left') {
-          buttonsHtml += `<button onclick="shiftAllGifts('left', true)" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow">⬅️ 一鍵同步全員左傳並結束回合</button>`;
+          buttonsHtml += shiftPreviewHtml('left') + `<button onclick="shiftAllGifts('left', true)" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow">⬅️ 一鍵同步全員左傳並結束回合</button>`;
         } else if (ev.effect === 'shift_right') {
-          buttonsHtml += `<button onclick="shiftAllGifts('right', true)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">➡️ 一鍵同步全員右傳並結束回合</button>`;
+          buttonsHtml += shiftPreviewHtml('right') + `<button onclick="shiftAllGifts('right', true)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">➡️ 一鍵同步全員右傳並結束回合</button>`;
         } else if (ev.effect === 'shuffle') {
           buttonsHtml += `<button onclick="shuffleUnopenedGifts(true)" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow">🌪️ 一鍵未拆禮物大風吹並結束回合</button>`;
         } else if (ev.effect === 'shuffle_opened') {
@@ -3796,6 +3961,9 @@
         buttonsHtml = `<div class="py-2.5 px-4 rounded-xl bg-gray-200 text-gray-600 font-bold text-xs">⏳ 等待 ${escapeHtml(ev.actorName)} 或關主確認結束回合...</div>`;
       }
 
+      if (currentRoom.pendingSwap && currentRoom.pendingSwap.victims && currentRoom.pendingSwap.evTs === ev.timestamp) {
+        buttonsHtml = `<div class="py-3 px-4 rounded-xl bg-amber-100 border-2 border-amber-300 text-amber-900 font-black text-sm">🛡️ 等待對方決定要不要使用免死金牌…（最多 ${currentRoom.pendingSwap.dur} 秒）</div>`;
+      }
       actionArea.innerHTML = buttonsHtml;
 
       if (isNewEvent) {
@@ -3826,9 +3994,47 @@
     /* ============================================================
        禮物登記：拆禮物 / 偷看 / 物歸原主
        ============================================================ */
+    let peekMemG = null, peekMem = {};
+    function peekMemLoad() {
+      const g = currentRoom.gameStartedAt || 0;
+      if (peekMemG === g) return;
+      peekMemG = g; peekMem = {};
+      try { const o = JSON.parse(localStorage.getItem('xmasPeekMem') || '{}'); if (o.g === g && o.room === currentRoomCode) peekMem = o.m || {}; } catch (e) {}
+    }
+    function rememberPeek(viewerUid, gift) {
+      if (!gift || !gift.no || !gift.name) return;
+      peekMemLoad(); peekMem[viewerUid + ':' + gift.no] = gift.name;
+      try { localStorage.setItem('xmasPeekMem', JSON.stringify({ g: peekMemG, room: currentRoomCode, m: peekMem })); } catch (e) {}
+    }
+    function peekedName(viewerUid, gift) {
+      if (!gift || !gift.no || gift.opened) return null;
+      peekMemLoad(); return peekMem[viewerUid + ':' + gift.no] || null;
+    }
+    function peekNoteHtml(viewerUid, p) {
+      const n = peekedName(viewerUid, p.gift);
+      return n ? `<div class="text-[11px] font-black text-teal-700 mt-0.5 px-1 truncate">👀 偷看過：${escapeHtml(n)}</div>` : '';
+    }
+    function peekViewerUid() {
+      const ev = currentRoom.activeEvent;
+      if (ev && currentRoom.turnPhase === 'showing_card') return ev.actorUid;
+      const cp = currentRoom.players[currentRoom.currentTurnIndex];
+      return cp ? cp.uid : currentUser.uid;
+    }
+
+    function shiftPreviewHtml(dir) {
+      const ps = currentRoom.players;
+      if (ps.length < 2) return '';
+      const chain = dir === 'left' ? ps : [ps[0], ...ps.slice(1).reverse()];
+      const nm = p => `${p.avatar}${escapeHtml(p.name)}`;
+      return `<div class="text-xs font-bold text-gray-700 bg-white rounded-xl p-2.5 border border-amber-200 leading-relaxed">
+        <div class="font-black text-red-800 mb-1">📦 禮物傳遞路線（${dir === 'left' ? '遞給左手邊的人' : '遞給右手邊的人'}）</div>
+        ${chain.map(nm).join(' <span class="text-red-600">➜</span> ')} <span class="text-red-600">➜</span> ${nm(chain[0])}
+      </div>`;
+    }
+
     function giftActionHtml(ev) {
       const e = ev.effect;
-      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner'].includes(e)) return '';
+      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner', 'shake'].includes(e)) return '';
       const players = currentRoom.players;
       const actor = players.find(p => p.uid === ev.actorUid);
       if (!actor) return '';
@@ -3841,6 +4047,13 @@
       const openOwn = btn('bg-red-600 hover:bg-red-700', `revealGift('${actor.uid}','open',true)`, '🎁 拆開我的禮物（全場同步展示）');
       const unopenedOthers = players.filter(p => p.uid !== actor.uid && !p.gift.opened);
 
+      if (e === 'shake') {
+        if (!unopenedOthers.length) return note('🫥 場上已經沒有其他未拆封的禮物了，這張卡沒有效果～');
+        const done = evCd && evCd.ts === ev.timestamp && evCd.shakeDone;
+        if (!done) return `<div class="text-sm font-black text-purple-800 bg-purple-100 border-2 border-purple-300 rounded-xl p-3">🫨 搖晃時間！現場請偷摸、搖晃所有未拆封禮物（共 ${unopenedOthers.length} 份）</div>`
+          + btn('bg-gray-500 hover:bg-gray-600', 'skipShake()', '⏭ 摸夠了，提早結束搖晃');
+        return note('⏱ 搖晃時間結束！挑選一份未拆禮物，跟它的主人互換：') + swapBtn;
+      }
       if (e === 'open') return actor.gift.opened ? note('你手上的禮物已經拆開了～') : openOwn;
       if (e === 'open_or_other') {
         if (!actor.gift.opened) return openOwn;
@@ -3874,6 +4087,7 @@
     }
 
     window.revealGiftForce = (uid) => revealGift(uid, 'force', true);
+    window.skipShake = () => { if (evCd && !evCd.shakeDone) evCd.shakeEnd = performance.now(); };
 
     window.revealGift = async (uid, kind = 'open', thenComplete = true) => {
       if (!currentRoom) return;
@@ -3948,6 +4162,7 @@
               <div class="text-5xl leading-none">${p.avatar}</div>
               <div class="font-black text-gray-900 text-sm mt-2 max-w-full truncate">${escapeHtml(p.name)}</div>
               <div class="text-[11px] font-bold text-gray-500 mt-1">🔒 ${escapeHtml(p.gift.label)}</div>
+              ${peekNoteHtml(peekViewerUid(), p)}
               <div class="text-[10px] font-black mt-2 px-2 py-0.5 rounded-full bg-white/80 text-red-700">${peek ? '👆 點擊翻牌' : '👆 點擊選他'}</div>
             </div>
             <div class="pcard-face pcard-back">${back}</div>
@@ -4000,6 +4215,8 @@
       if (!peekState.seen.has(uid)) {                      // 第一次翻這張 → 消耗次數並公告
         if (pickLeft() <= 0) return showToast('偷看次數已用完囉！', 'error');
         peekState.n += 1; peekState.seen.add(uid);
+        const tg = currentRoom.players.find(p => p.uid === uid);
+        if (tg) rememberPeek(currentRoom.activeEvent.actorUid, tg.gift);
         peekGift(uid);
         refreshPickSub(); applyPickDim();
       }
@@ -4053,12 +4270,35 @@
         clearTimeout(giftRevealTimer);
         giftRevealTimer = setTimeout(hideGiftReveal, 7000);
       }
+      const gm = currentRoom.giftMoves;
+      if (lastGiftMovesId === null) lastGiftMovesId = gm ? gm.id : '';
+      else if (gm && gm.id !== lastGiftMovesId) {
+        lastGiftMovesId = gm.id;
+        document.getElementById('gift-moves-title').textContent = gm.title;
+        document.getElementById('gift-moves-sub').textContent = gm.sub || '';
+        document.getElementById('gift-moves-rows').innerHTML = (gm.rows || []).map(r => `
+          <div class="flex items-center gap-2 bg-white border border-amber-200 rounded-xl px-2.5 py-2">
+            <div class="font-black text-sm text-gray-800 min-w-0 truncate flex-1">${escapeHtml(r.f)}</div>
+            <div class="text-lg font-black text-red-600 shrink-0">➜</div>
+            <div class="font-black text-sm text-emerald-800 min-w-0 truncate flex-1 text-right">${escapeHtml(r.t)}</div>
+          </div>
+          <div class="text-[11px] font-bold text-gray-500 -mt-1.5 text-center">🎁 ${escapeHtml(r.g)}</div>`).join('');
+        document.getElementById('gift-moves-overlay').classList.remove('hidden');
+        SFX.playSwap();
+        clearTimeout(giftMovesTimer);
+        giftMovesTimer = setTimeout(hideGiftMoves, 30000);
+      }
       if (lastGiftPeekId === null) lastGiftPeekId = gp ? gp.id : '';
       else if (gp && gp.id !== lastGiftPeekId) {
         lastGiftPeekId = gp.id;
         if (gp.by !== currentUser.uid) showToast(`👀 ${gp.viewer} 偷看了 ${gp.target} 的禮物！`, 'info');
       }
     }
+
+    window.hideGiftMoves = () => {
+      clearTimeout(giftMovesTimer);
+      document.getElementById('gift-moves-overlay').classList.add('hidden');
+    };
 
     window.hideGiftReveal = () => {
       clearTimeout(giftRevealTimer);
@@ -4166,14 +4406,19 @@
       if (!others.length) return '';
       const btn = (label, t) => `<button onclick="forcedSwap('${me}','${t.uid}')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow">${label}：${t.avatar} ${escapeHtml(t.name)}</button>`;
       const first = others[0], last = others[others.length - 1];
+      const topRank = rk[0], bottomRank = rk[rk.length - 1];
       let html = `<div class="text-xs font-bold text-gray-600 bg-white rounded-xl p-2 border border-amber-200">目前排名：${rk.map((p, i) => `${i + 1}. ${p.avatar}${escapeHtml(p.name)}`).join('　')}</div>`;
-      if (ev.effect === 'bomb') html += btn('💣 與第一名互換', first) + btn('💣 與最後一名互換', last);
+      if (ev.effect === 'bomb') {
+        if (topRank.uid !== me) html += btn('💣 與第一名互換', topRank);
+        if (bottomRank.uid !== me && bottomRank.uid !== topRank.uid) html += btn('💣 與最後一名互換', bottomRank);
+      }
       else if (ev.effect === 'swap_last') {
         const iAmLast = rk[rk.length - 1].uid === me;
         html += btn(iAmLast ? '🐢 你是最後一名，改與第一名互換' : '🐢 與最後一名互換', iAmLast ? first : last);
       } else {
-        const t = [...others].sort((a, b) => b.shields - a.shields)[0];
-        html += btn('🧲 與免死金牌最多者互換', t);
+        const r = shieldMostTarget(ev);
+        html += r.t ? btn('🧲 與免死金牌最多者互換', r.t)
+          : `<div class="text-xs font-bold text-gray-600 bg-white rounded-xl p-2 border border-amber-200">🫥 ${r.why}，這張卡沒有效果～</div>`;
       }
       return html;
     }
@@ -4289,7 +4534,7 @@
     };
 
     function renderSwapCards() {
-      const ps = currentRoom.players;
+      const ps = currentRoom.players, viewerUid = peekViewerUid();
       document.getElementById('swap-grid').innerHTML = ps.map(p => {
         const i = swapSel.indexOf(p.uid);
         const dim = p.uid === swapExclude;
@@ -4298,6 +4543,7 @@
           <div class="text-4xl leading-none">${p.avatar}</div>
           <div class="font-black text-gray-900 text-sm mt-1.5 truncate px-1">${escapeHtml(p.name)}</div>
           <div class="text-[11px] font-bold ${p.gift.opened ? 'text-red-600' : 'text-gray-500'} mt-1 px-1 truncate">${p.gift.opened ? '🎁 已拆：' : '🔒 '}${escapeHtml(p.gift.label)}</div>
+          ${peekNoteHtml(viewerUid, p)}
         </div>`;
       }).join('');
       const A = ps.find(p => p.uid === swapSel[0]), B = ps.find(p => p.uid === swapSel[1]);
@@ -4318,11 +4564,37 @@
       renderSwapCards();
     };
 
+    // 「強制」類互換才能被免死金牌擋；自願互換（左右逢源、X 光、皇室特權、猜拳贏家…）不能擋
+    const FORCED_EFFECTS = ['rob', 'size_swap', 'bomb', 'swap_last', 'swap_shield_most', 'swap_others'];
+    const FORCED_TITLES = ['隔山觀虎鬥', '手氣轉移'];
+    function swapVictims(ev, a, b) {
+      if (!ev || currentRoom.turnPhase !== 'showing_card') return [];
+      if (!(FORCED_EFFECTS.includes(ev.effect) || FORCED_TITLES.includes(ev.title))) return [];
+      if (currentRoom.settings.noShieldFinalMinute) return [];
+      return [a, b].filter(u => u !== ev.actorUid && ((currentRoom.players.find(p => p.uid === u) || {}).shields || 0) > 0);
+    }
+
     window.executeSwapGifts = async () => {
       if (!currentRoom) return;
       const [uidA, uidB] = swapSel;
       if (!uidA || !uidB) return showToast('請先點選兩位玩家的卡片！', 'error');
       if (uidA === uidB) return showToast('請選擇兩位不同的玩家！', 'error');
+      if (currentRoom.pendingSwap && currentRoom.pendingSwap.victims) return showToast('正在等對方決定要不要用免死金牌…', 'error');
+      const ev = currentRoom.activeEvent, victims = swapVictims(ev, uidA, uidB);
+      if (victims.length) {
+        closeModal('modal-swap-gifts');
+        const names = victims.map(u => { const p = currentRoom.players.find(x => x.uid === u); return `${p.avatar}${p.name}`; }).join('、');
+        await syncUpdateRoom({
+          pendingSwap: { id: Date.now() + '_' + currentUser.uid, a: uidA, b: uidB, victims, actor: ev.actorUid, actorName: ev.actorName, by: currentUser.uid, evTs: ev.timestamp, dur: 10, acc: {} },
+          logs: [{ id: crypto.randomUUID(), text: `🛡️ ${ev.actorName} 想強制交換禮物，等待 ${names} 決定要不要使用免死金牌…`, time: getTimeStr(), type: 'shield' }, ...(currentRoom.logs || [])].slice(0, 35)
+        });
+        return;
+      }
+      await performSwap(uidA, uidB);
+    };
+
+    async function performSwap(uidA, uidB) {
+      if (!currentRoom) return;
 
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
       const pA = players.find(p => p.uid === uidA);
@@ -4337,6 +4609,7 @@
 
       await syncUpdateRoom({
         players,
+        pendingSwap: null,
         logs: [{
           id: crypto.randomUUID(),
           text: `🤝 ${pA.avatar} ${pA.name} 與 ${pB.avatar} ${pB.name} 互換了禮物！`,
@@ -4349,25 +4622,89 @@
       showToast('兩人禮物紀錄已同步互換！', 'success');
       const ev = currentRoom.activeEvent;
       if (currentRoom.turnPhase === 'showing_card' && ev && (ev.actorUid === currentUser.uid || isHost()) &&
-          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'royal', 'return_owner', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
+          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
         await completeTurn();
       }
+    }
+
+    window.shieldBlock = async (vUid) => {
+      const ps = currentRoom && currentRoom.pendingSwap;
+      if (!ps || !ps.victims) return;
+      const v = currentRoom.players.find(p => p.uid === vUid);
+      if (!v || v.shields <= 0) return showToast('沒有免死金牌了！', 'error');
+      const players = currentRoom.players.map(p => p.uid === vUid ? { ...p, shields: p.shields - 1, stats: { ...p.stats, shieldsUsed: (p.stats.shieldsUsed || 0) + 1 } } : p);
+      await syncUpdateRoom({
+        players, pendingSwap: null,
+        shieldBroadcast: { name: `${v.avatar} ${v.name}`, timestamp: Date.now() },
+        logs: [{ id: crypto.randomUUID(), text: `🛡️✨ ${v.avatar} ${v.name} 發動【免死金牌】，擋下了 ${ps.actorName} 的強制交換！`, time: getTimeStr(), type: 'shield' }, ...(currentRoom.logs || [])].slice(0, 35)
+      });
+      const ev = currentRoom.activeEvent;
+      if (currentRoom.turnPhase === 'showing_card' && ev && ev.timestamp === ps.evTs) await completeTurn();
     };
+
+    window.shieldAccept = async (vUid) => {
+      const ps = currentRoom && currentRoom.pendingSwap;
+      if (!ps || !ps.victims) return;
+      await syncUpdateRoom({ ['pendingSwap.acc.' + vUid]: true });
+    };
+
+    let pendSeen = null, pendRunId = null;
+    function tickPendingSwap() {
+      const m = document.getElementById('modal-shield-ask');
+      const ps = currentRoom && currentRoom.status === 'playing' ? currentRoom.pendingSwap : null;
+      if (!ps || !ps.victims) { pendSeen = null; m.classList.add('hidden'); m.dataset.sig = ''; return; }
+      const now = performance.now();
+      if (!pendSeen || pendSeen.id !== ps.id) pendSeen = { id: ps.id, deadline: now + ps.dur * 1000 };
+      const remain = Math.max(0, (pendSeen.deadline - now) / 1000), acc = ps.acc || {};
+      const mine = ps.victims.filter(v => !acc[v] && (v === currentUser.uid || (isHost() && (currentRoom.players.find(p => p.uid === v) || {}).isProxy)));
+      if (mine.length && remain > 0) {
+        const sig = ps.id + '|' + mine.join(',');
+        if (m.dataset.sig !== sig) {
+          m.dataset.sig = sig;
+          document.getElementById('shield-ask-body').innerHTML = mine.map(u => {
+            const v = currentRoom.players.find(p => p.uid === u), other = currentRoom.players.find(p => p.uid === (ps.a === u ? ps.b : ps.a));
+            return `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+              <div class="text-sm font-black text-gray-800">${ps.actorName} 要讓 ${v.avatar} ${escapeHtml(v.name)} 與 ${other ? other.avatar + ' ' + escapeHtml(other.name) : '另一位'} 互換禮物</div>
+              <div class="grid grid-cols-2 gap-2 mt-2">
+                <button onclick="shieldBlock('${u}')" class="py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-red-950 font-black text-sm shadow">🛡️ 擋下（剩 ${v.shields} 面）</button>
+                <button onclick="shieldAccept('${u}')" class="py-2.5 rounded-xl bg-gray-200 text-gray-700 font-black text-sm">接受</button>
+              </div></div>`;
+          }).join('');
+          SFX.playShield();
+        }
+        document.getElementById('shield-ask-sec').textContent = Math.ceil(remain);
+        m.classList.remove('hidden');
+      } else { m.classList.add('hidden'); m.dataset.sig = ''; }
+      const allAcc = ps.victims.every(v => acc[v]);
+      const isExec = ps.by === currentUser.uid, hostBackup = isHost() && remain <= 0 && (now - pendSeen.deadline) >= 3000;
+      if (pendRunId !== ps.id && ((isExec && (allAcc || remain <= 0)) || hostBackup)) {
+        pendRunId = ps.id;
+        performSwap(ps.a, ps.b).catch(err => console.error('[pending-swap]', err));
+      }
+    }
+    setInterval(() => { try { tickPendingSwap(); } catch (e) { console.error('[pending-swap]', e); } }, 250);
+
+    function movesPayload(title, sub, rows) {
+      return { id: Date.now() + '_' + currentUser.uid, title, sub, rows };
+    }
+    const mvRow = (from, to, gift) => ({ f: `${from.avatar} ${from.name}`, t: `${to.avatar} ${to.name}`, g: gift.label });
 
     window.shiftAllGifts = async (dir, alsoCompleteTurn = false) => {
       if (!currentRoom || currentRoom.players.length < 2) return;
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
       const gifts = players.map(p => p.gift);
-      const n = players.length;
+      const n = players.length, rows = [];
 
       for (let i = 0; i < n; i++) {
         const srcIdx = dir === 'left' ? (i - 1 + n) % n : (i + 1) % n;
         players[i].gift = gifts[srcIdx];
         players[i].stats.swaps += 1;
+        rows.push(mvRow(players[srcIdx], players[i], gifts[srcIdx]));
       }
 
       await syncUpdateRoom({
         players,
+        giftMoves: movesPayload(dir === 'left' ? '⬅️ 全員左傳' : '➡️ 全員右傳', dir === 'left' ? '每個人把手上的禮物，遞給「左手邊」的人（順序的下一位）' : '每個人把手上的禮物，遞給「右手邊」的人（順序的上一位）', rows),
         logs: [{
           id: crypto.randomUUID(),
           text: dir === 'left' ? '⬅️ 全員左傳！所有人的數位禮物紀錄已同步往左移動！' : '➡️ 全員右傳！所有人的數位禮物紀錄已同步往右移動！',
@@ -4380,6 +4717,13 @@
       if (alsoCompleteTurn) await completeTurn();
     };
 
+    // 單一循環亂數排列（Sattolo）：保證沒有任何位置留在原處
+    function sattoloIdx(n) {
+      const idx = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * i); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      return idx;
+    }
+
     window.shuffleUnopenedGifts = async (alsoCompleteTurn = false) => {
       if (!currentRoom) return;
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
@@ -4391,21 +4735,27 @@
         return;
       }
 
-      const pool = unopenedIndices.map(i => players[i].gift);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
+      // 系統指定：每個人都會換到「別人的」禮物，並且盡量不是自己買的
+      const holders = unopenedIndices.map(i => players[i]);
+      const gifts = holders.map(p => p.gift);
+      let idx;
+      for (let attempt = 0; attempt < 80; attempt++) {
+        idx = sattoloIdx(holders.length);
+        if (idx.every((src, k) => !gifts[src].ownerUid || gifts[src].ownerUid !== holders[k].uid)) break;
       }
+      const rows = [];
       unopenedIndices.forEach((pIdx, k) => {
-        players[pIdx].gift = pool[k];
+        players[pIdx].gift = gifts[idx[k]];
         players[pIdx].stats.swaps += 1;
+        rows.push(mvRow(holders[idx[k]], players[pIdx], gifts[idx[k]]));
       });
 
       await syncUpdateRoom({
         players,
+        giftMoves: movesPayload('🌪️ 大風吹結果', '系統已指定：把禮物交給下面「➜」後面的人（每個人都會換到別人的）', rows),
         logs: [{
           id: crypto.randomUUID(),
-          text: `🌪️ 大風吹！${unopenedIndices.length} 位未拆禮物玩家的紀錄已隨機重新分配！`,
+          text: `🌪️ 大風吹！${unopenedIndices.length} 位未拆禮物玩家的禮物已由系統指定重新分配！`,
           time: getTimeStr(),
           type: 'swap'
         }, ...(currentRoom.logs || [])].slice(0, 35)
@@ -4428,13 +4778,16 @@
         const j = Math.floor(Math.random() * (i + 1));
         [ord[i], ord[j]] = [ord[j], ord[i]];
       }
-      const gifts = ord.map(i => players[i].gift);
+      const gifts = ord.map(i => players[i].gift), rows = [];
       ord.forEach((pIdx, k) => {
-        players[pIdx].gift = gifts[(k + 1) % ord.length];
+        const srcK = (k + 1) % ord.length;
+        players[pIdx].gift = gifts[srcK];
         players[pIdx].stats.swaps += 1;
+        rows.push(mvRow(players[ord[srcK]], players[pIdx], gifts[srcK]));
       });
       await syncUpdateRoom({
         players,
+        giftMoves: movesPayload('🎁 開箱大洗牌結果', '系統已指定：把禮物交給下面「➜」後面的人（沒有人會拿回自己的）', rows),
         logs: [{
           id: crypto.randomUUID(),
           text: `🎁 開箱大洗牌！${ord.length} 位已拆禮物玩家的禮物全部輪換，沒有人會拿回自己的！`,
@@ -4615,6 +4968,7 @@
         laps: 0,
         shields: 0,
         skipTurns: 0,
+        moveDir: 0,
         gift: { opened: false, label: `神秘未拆禮物 #${i + 1}` },
         stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
       }));
@@ -4623,6 +4977,8 @@
         giftRegistry: {},
         giftReveal: null,
         giftPeek: null,
+        giftMoves: null,
+        pendingSwap: null,
         currentTurnIndex: 0,
         roundNumber: 1,
         turnPhase: 'waiting_roll',
@@ -4743,7 +5099,7 @@
       currentRoom = null;
       currentRoomCode = null;
       lastRollSeen = null;
-      lastGiftRevealId = null; lastGiftPeekId = null;
+      lastGiftRevealId = null; lastGiftPeekId = null; lastGiftMovesId = null;
       stopTimerLoop();
       stopConfetti();
       document.getElementById('header-room-btn').classList.add('hidden');
