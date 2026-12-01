@@ -188,8 +188,8 @@
     body.game-active #three-container { position: fixed; inset: 0; width: 100%; height: 100%; min-height: 0; max-height: none; border: none; border-radius: 0; box-shadow: none; z-index: 20; }
     body.game-active #three-container > .absolute.top-3 { top: 68px; }
     body.game-active #final-minute-banner, body.game-active #portal-hint-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 36; width: max-content; max-width: 92vw; margin: 0; }
-    body.game-active #final-minute-banner { top: 116px; }
-    body.game-active #portal-hint-banner { top: 164px; }
+    body.game-active #final-minute-banner { top: 166px; }
+    body.game-active #portal-hint-banner { top: 214px; }
     body.game-active #quick-strip { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 35; display: flex; flex-direction: column; gap: 8px; }
     body.game-active #quick-strip button { padding: .5rem .8rem; white-space: nowrap; }
     body.game-active #game-sidebar { position: fixed; top: 68px; right: 12px; bottom: 190px; pointer-events: none; width: min(390px, 92vw); z-index: 45; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform .3s ease; }
@@ -340,7 +340,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="text-2xl sm:text-3xl drop-shadow">🎄</span>
         <div class="truncate">
-          <h1 class="font-black text-sm sm:text-lg tracking-wide text-amber-200 truncate">3D 大富翁交換禮物</h1>
+          <h1 class="font-black text-sm sm:text-lg tracking-wide text-amber-200 truncate">3D 大富翁交換禮物 <span id="app-ver" class="text-[9px] font-mono font-bold opacity-70"></span></h1>
           <p class="text-[10px] sm:text-xs text-amber-100/75 font-medium hidden sm:block">經典走格子大亂鬥版・立體桌遊多人即時連線</p>
         </div>
       </div>
@@ -697,7 +697,7 @@
             </div>
 
             <!-- 其他人的倒數提示 -->
-            <div id="roll-cd-pill" class="fixed z-30 pointer-events-none px-5 py-2 rounded-full bg-black/75 border-2 border-amber-300 text-amber-100 font-black text-base sm:text-xl" style="display:none;left:50%;top:68px;transform:translateX(-50%);white-space:nowrap"></div>
+            <div id="roll-cd-pill" class="fixed z-30 pointer-events-none px-5 py-2 rounded-full bg-black/75 border-2 border-amber-300 text-amber-100 font-black text-base sm:text-xl" style="display:none;left:50%;top:118px;transform:translateX(-50%);white-space:nowrap;max-width:92vw"></div>
           </div>
 
           <!-- Quick Action Strip -->
@@ -1008,7 +1008,7 @@
     const FATE_CARDS = [
       { id: 'f1', icon: '⏪', title: '倒退嚕！', desc: '命運捉弄！系統自動幫你【倒退 3 步】，並立刻執行該格子的指令！', effect: 'move_back_3' },
       { id: 'f2', icon: '🪑', title: '座位大搬風', desc: '全員起立逆時針換座位，但【禮物留在原地】！（等同全員禮物往左傳一位）', effect: 'shift_left' },
-      { id: 'f3', icon: '🎤', title: '才藝換好禮', desc: '現場獻唱一段副歌（或喝一杯／做 5 下深蹲），完成可指定換禮物；不做就跟左邊的人換！', effect: 'swap_prompt' },
+      { id: 'f3', icon: '🎤', title: '才藝換好禮', desc: '現場獻唱一段副歌（或喝一杯／做 5 下深蹲），有 60 秒才藝時間；完成可指定換禮物，沒完成或不做就跟左邊的人換！', effect: 'talent' },
       { id: 'f4', icon: '🍀', title: '手氣轉移', desc: '把你的禮物交給全場「你覺得今天最倒楣的人」，與他強制互換！', effect: 'swap_prompt' },
       { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'return_owner' },
       { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_last' },
@@ -1099,6 +1099,9 @@
       }
     }
     const SFX = new SoundEngine();
+    const APP_VERSION = 'v12.02-e';
+    try { document.getElementById('app-ver').textContent = APP_VERSION; } catch (e) {}
+    let verWarnedFor = null;
 
     /* ============================================================
        聖誕背景音樂（程式即時合成，免音檔；全場依同一個時鐘同步）
@@ -2818,6 +2821,7 @@
       const newRoom = {
         roomCode: code,
         hostUid: currentUser.uid,
+        hostVer: APP_VERSION,
         status: 'lobby',
         createdAt: Date.now(),
         settings: {
@@ -2889,6 +2893,7 @@
           conn.on('data', (msg) => {
             if (!p2pRoomState || !msg) return;
             if (msg.type === 'join' && msg.player) {
+              if (msg.ver !== APP_VERSION) showToast(`⚠️ ${msg.player.name || '有玩家'} 使用的版本（${msg.ver || '舊版'}）和你（${APP_VERSION}）不同，請對方重新整理`, 'error');
               if (p2pRoomState.status === 'finished') {
                 conn.send({ type: 'error', message: '這場派對已經結束囉！' });
                 return;
@@ -2991,6 +2996,7 @@
             currentRoomCode = code;
             conn.send({
               type: 'join',
+              ver: APP_VERSION,
               player: {
                 uid: currentUser.uid,
                 name: nickname,
@@ -3011,6 +3017,10 @@
           conn.on('data', (msg) => {
             if (!msg) return;
             if (msg.type === 'state' && msg.room) {
+              if (verWarnedFor !== code && msg.room.hostVer !== APP_VERSION) {
+                verWarnedFor = code;
+                showToast(msg.room.hostVer ? `⚠️ 你的版本（${APP_VERSION}）和關主（${msg.room.hostVer}）不同，請重新整理頁面` : `⚠️ 關主還在舊版本，請關主重新整理頁面（電腦 Ctrl+Shift+R／手機下拉重整）`, 'error');
+              }
               currentRoom = msg.room;
               renderAllViews();
             } else if (msg.type === 'tpong') {
@@ -3856,7 +3866,7 @@
        ============================================================ */
     let evCd = null;
     const EV_AUTO_EFFECT = ['open', 'open_or_other', 'return_owner', 'shift_left', 'shift_right', 'shuffle', 'shuffle_opened', 'swap_last', 'swap_shield_most', 'move_back_3', 'move_forward_2'];
-    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'force_open', 'royal', 'shake', ...EV_AUTO_EFFECT];
+    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'force_open', 'royal', 'shake', 'talent', ...EV_AUTO_EFFECT];
 
     function stopEventCountdown() {
       if (evCd && evCd.timer) clearInterval(evCd.timer);
@@ -3915,11 +3925,14 @@
       if (evCd && evCd.ts === ev.timestamp) return;
       stopEventCountdown();
       const hasShake = ev.effect === 'shake' && currentRoom.players.some(p => p.uid !== ev.actorUid && !p.gift.opened);
+      const isTalent = ev.effect === 'talent';
+      const hasPre = hasShake || isTalent;                       // 有「前置時間」的卡：盲盒偵探 10 秒搖晃／才藝換好禮 60 秒才藝
       const dur = ev.effect === 'open' ? 15 : (ev.effect === 'shake' && !hasShake) ? 12 : EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
-      const now = performance.now(), shakeMs = hasShake ? 10000 : 0;
-      evCd = { ts: ev.timestamp, dur, deadline: now + shakeMs + dur * 1000, shakeEnd: now + shakeMs, shakeDone: !hasShake, lastTick: now, lastSec: 99, fired: false, timer: null };
+      const now = performance.now(), preMs = isTalent ? 60000 : hasShake ? 10000 : 0;
+      evCd = { ts: ev.timestamp, dur, deadline: now + preMs + dur * 1000, shakeEnd: now + preMs, shakeDone: !hasPre, preDur: preMs / 1000, talentOk: false, talentFired: false, lastTick: now, lastSec: 99, fired: false, timer: null };
       document.getElementById('card-countdown').classList.remove('hidden');
-      document.getElementById('card-countdown-label').textContent = hasShake ? '🫨 搖晃時間！（結束後才能挑選交換）'
+      document.getElementById('card-countdown-label').textContent = isTalent ? '🎤 才藝時間！（沒按「才藝完成」就視為不做）'
+        : hasShake ? '🫨 搖晃時間！（結束後才能挑選交換）'
         : EV_AUTO_EFFECT.includes(ev.effect) ? '⏱ 時間到自動執行並換下一位' : '⏱ 時間到自動換下一位';
       document.getElementById('card-reveal-icon').classList.toggle('shake-anim', hasShake);
       evCd.timer = setInterval(tickEventCountdown, 100);
@@ -3933,23 +3946,32 @@
       const now = performance.now(), dt = now - evCd.lastTick; evCd.lastTick = now;
       const swapOpen = !document.getElementById('modal-swap-gifts').classList.contains('hidden') || !document.getElementById('modal-pick-cards').classList.contains('hidden');
       if ((swapOpen && evCd.shakeDone) || (currentRoom.pendingSwap && currentRoom.pendingSwap.victims)) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
-      if (!evCd.shakeDone && now >= evCd.shakeEnd) {                          // 搖晃時間結束 → 開放挑選互換，並開始正式倒數
-        evCd.shakeDone = true; evCd.deadline = now + evCd.dur * 1000; evCd.lastSec = 99;
-        document.getElementById('card-reveal-icon').classList.remove('shake-anim');
-        document.getElementById('card-countdown-label').textContent = '⏱ 時間到自動換下一位';
-        SFX.playSwap(); checkActiveEventModal();
+      if (!evCd.shakeDone && now >= evCd.shakeEnd) {
+        if (ev.effect === 'talent' && !evCd.talentOk) {                       // 才藝時間到、沒按完成 → 視為不做，罰跟左邊的人互換
+          const isActorT = ev.actorUid === currentUser.uid;
+          if (!evCd.talentFired && (isActorT || (isHost() && now - evCd.shakeEnd >= 4000))) {
+            evCd.talentFired = true; evCd.fired = true;
+            showToast('⏰ 才藝時間到！視為不做，跟左邊的人互換', 'info');
+            talentPenalty(ev).catch(err => console.error('[talent]', err));
+          }
+        } else {                                                              // 搖晃／才藝結束 → 開放挑選互換，並開始正式倒數
+          evCd.shakeDone = true; evCd.deadline = now + evCd.dur * 1000; evCd.lastSec = 99;
+          document.getElementById('card-reveal-icon').classList.remove('shake-anim');
+          document.getElementById('card-countdown-label').textContent = '⏱ 時間到自動換下一位';
+          SFX.playSwap(); checkActiveEventModal();
+        }
       }
       const shaking = !evCd.shakeDone;
       const remain = shaking ? Math.max(0, (evCd.shakeEnd - now) / 1000) : Math.max(0, (evCd.deadline - now) / 1000), sec = Math.ceil(remain);
       const secEl = document.getElementById('card-countdown-sec'), bar = document.getElementById('card-countdown-bar');
       const urgent = !shaking && remain <= 5, mid = !shaking && remain <= evCd.dur * 0.5;
-      bar.style.width = (remain / (shaking ? 10 : evCd.dur) * 100).toFixed(1) + '%';
+      bar.style.width = Math.min(100, remain / (shaking ? evCd.preDur : evCd.dur) * 100).toFixed(1) + '%';
       bar.className = 'h-full rounded-full ' + (shaking ? 'bg-purple-500' : urgent ? 'bg-red-600' : mid ? 'bg-amber-500' : 'bg-emerald-500');
       secEl.className = 'tabular-nums text-2xl leading-none ' + (shaking ? 'text-purple-600' : urgent ? 'text-red-600' : mid ? 'text-amber-600' : 'text-emerald-700');
       document.getElementById('modal-card-overlay').classList.toggle('urgent', urgent && remain > 0);
       if (sec !== evCd.lastSec) {
         evCd.lastSec = sec; secEl.textContent = sec;
-        if (shaking && sec > 0 && !SFX.muted) SFX.playTick(sec + 5);
+        if (shaking && sec > 0 && (evCd.preDur <= 10 || sec <= 5) && !SFX.muted) SFX.playTick(sec + 5);
         if (urgent) { secEl.classList.remove('cd-pop'); void secEl.offsetWidth; secEl.classList.add('cd-pop'); if (sec > 0 && !SFX.muted) SFX.playTick(sec); }
       }
       if (!shaking && remain <= 0 && !evCd.fired) {
@@ -4101,7 +4123,7 @@
 
     function giftActionHtml(ev) {
       const e = ev.effect;
-      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner', 'shake'].includes(e)) return '';
+      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'talent'].includes(e)) return '';
       const players = currentRoom.players;
       const actor = players.find(p => p.uid === ev.actorUid);
       if (!actor) return '';
@@ -4114,6 +4136,15 @@
       const openOwn = btn('bg-red-600 hover:bg-red-700', `revealGift('${actor.uid}','open',true)`, '🎁 拆開我的禮物（全場同步展示）');
       const unopenedOthers = players.filter(p => p.uid !== actor.uid && !p.gift.opened);
 
+      if (e === 'talent') {
+        const left = leftNeighbor(actor.uid);
+        const done = evCd && evCd.ts === ev.timestamp && evCd.shakeDone;
+        if (done) return note('🎤 才藝完成！指定一位玩家跟他換禮物（也可以不換，直接結束）：') + swapBtn;
+        return `<div class="text-sm font-black text-purple-800 bg-purple-100 border-2 border-purple-300 rounded-xl p-3">🎤 才藝時間！${escapeHtml(actor.name)} 請現場獻唱一段副歌（或喝一杯／做 5 下深蹲）</div>`
+          + btn('bg-emerald-600 hover:bg-emerald-700', 'talentDone()', '✅ 才藝完成！指定換禮物')
+          + btn('bg-sky-600 hover:bg-sky-700', 'extendTalent()', '⏱ 再給我 30 秒')
+          + (left ? btn('bg-gray-500 hover:bg-gray-600', 'talentSkip()', `🙅 我不做，跟左邊的 ${left.avatar} ${escapeHtml(left.name)} 換`) : '');
+      }
       if (e === 'shake') {
         if (!unopenedOthers.length) return note('🫥 場上已經沒有其他未拆封的禮物了，這張卡沒有效果～');
         const done = evCd && evCd.ts === ev.timestamp && evCd.shakeDone;
@@ -4154,6 +4185,33 @@
     }
 
     window.revealGiftForce = (uid) => revealGift(uid, 'force', true);
+    // 「左邊」＝順序的下一位（與左傳、大廳座位提示一致）
+    function leftNeighbor(uid) {
+      const ps = currentRoom.players, i = ps.findIndex(p => p.uid === uid);
+      if (i < 0 || ps.length < 2) return null;
+      return ps[(i + 1) % ps.length];
+    }
+    let talentPenaltyActive = false;
+    async function talentPenalty(ev) {
+      const left = leftNeighbor(ev.actorUid);
+      if (!left) return completeTurn();
+      talentPenaltyActive = true;
+      try { await forcedSwap(ev.actorUid, left.uid); } finally { talentPenaltyActive = false; }
+    }
+    window.talentDone = () => {
+      if (!evCd || evCd.shakeDone) return;
+      evCd.talentOk = true; evCd.shakeEnd = performance.now();
+    };
+    window.extendTalent = () => {
+      if (!evCd || evCd.shakeDone) return;
+      evCd.shakeEnd += 30000; evCd.preDur += 30; showToast('已多給 30 秒才藝時間', 'success');
+    };
+    window.talentSkip = async () => {
+      const ev = currentRoom && currentRoom.activeEvent;
+      if (!ev || !evCd) return;
+      evCd.talentFired = true; evCd.fired = true;
+      await talentPenalty(ev);
+    };
     window.skipShake = () => { if (evCd && !evCd.shakeDone) evCd.shakeEnd = performance.now(); };
 
     window.revealGift = async (uid, kind = 'open', thenComplete = true) => {
@@ -4636,7 +4694,7 @@
     const FORCED_TITLES = ['隔山觀虎鬥', '手氣轉移'];
     function swapVictims(ev, a, b) {
       if (!ev || currentRoom.turnPhase !== 'showing_card') return [];
-      if (!(FORCED_EFFECTS.includes(ev.effect) || FORCED_TITLES.includes(ev.title))) return [];
+      if (!(FORCED_EFFECTS.includes(ev.effect) || FORCED_TITLES.includes(ev.title) || (ev.effect === 'talent' && talentPenaltyActive))) return [];
       if (currentRoom.settings.noShieldFinalMinute) return [];
       return [a, b].filter(u => u !== ev.actorUid && ((currentRoom.players.find(p => p.uid === u) || {}).shields || 0) > 0);
     }
@@ -4689,7 +4747,7 @@
       showToast('兩人禮物紀錄已同步互換！', 'success');
       const ev = currentRoom.activeEvent;
       if (currentRoom.turnPhase === 'showing_card' && ev && (ev.actorUid === currentUser.uid || isHost()) &&
-          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
+          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'talent', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
         await completeTurn();
       }
     }
