@@ -8,6 +8,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <!-- PeerJS for Standalone P2P Multiplayer (Netlify / GitHub Pages) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Google Fonts -->
@@ -165,105 +168,6 @@
     body.game-active #game-sidebar { position: fixed; top: 68px; right: 12px; bottom: 190px; pointer-events: none; width: min(390px, 92vw); z-index: 45; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform .3s ease; }
     body.game-active #game-sidebar.open { transform: none; pointer-events: auto; }
     @media (max-width: 640px) { body.game-active #quick-strip button { font-size: 10px; padding: .4rem .5rem; } }
-
-    /* ===== Party-game upgrade: bold retro tabletop system ===== */
-    .table-card, .card-face, #modal-card-overlay .card-face-back,
-    #modal-tile-info > div, #modal-edit-gift > div, #modal-swap-gifts > div,
-    #modal-confirm > div, #modal-card-overlay .card-face {
-      border: 4px solid #111 !important;
-      box-shadow: 8px 8px 0 #111 !important;
-      border-radius: 1rem !important;
-    }
-    .table-card button, #card-action-area button, #modal-confirm button {
-      border: 3px solid #111 !important;
-      box-shadow: 4px 4px 0 #111 !important;
-      font-weight: 900 !important;
-      transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
-    }
-    .table-card button:active, #card-action-area button:active, #modal-confirm button:active {
-      transform: translate(3px,3px) !important;
-      box-shadow: 1px 1px 0 #111 !important;
-    }
-    .character-stage {
-      position: relative; overflow: hidden; min-height: 205px;
-      background: radial-gradient(circle at 50% 28%, #fff8d7, #ecd99b 58%, #c7a75e);
-      border: 4px solid #111; border-radius: 1rem; box-shadow: 6px 6px 0 #111;
-    }
-    .character-stage:after {
-      content: "3D CHARACTER SHOWCASE"; position: absolute; left: 10px; bottom: 8px;
-      color: #5b3510; font: 900 9px Inter, sans-serif; letter-spacing: .15em; pointer-events: none;
-    }
-    #lobby-character-canvas { width: 100%; height: 205px; display: block; }
-    .mini-player-strip {
-      position: fixed; z-index: 43; top: 110px; left: 50%; transform: translateX(-50%);
-      width: min( min(900px, 92vw), 900px); display: flex; gap: 7px; padding: 7px;
-      overflow-x: auto; scrollbar-width: none; pointer-events: auto;
-      background: rgba(12, 22, 18, .88); border: 3px solid #111; border-radius: 14px;
-      box-shadow: 5px 5px 0 rgba(0,0,0,.75); backdrop-filter: blur(8px);
-    }
-    .mini-player-strip::-webkit-scrollbar { display: none; }
-    .mini-player-chip {
-      flex: 0 0 auto; min-width: 128px; max-width: 170px; padding: 6px 8px;
-      background: #fbf4dc; border: 3px solid #111; border-radius: 10px;
-      color: #171717; box-shadow: 3px 3px 0 #111; line-height: 1.15;
-    }
-    .mini-player-chip.active { background: #ffe082; transform: translateY(-2px); outline: 2px solid #fff; }
-    .mini-player-chip .mini-name { font-size: 11px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini-player-chip .mini-meta { font-size: 9px; font-weight: 800; margin-top: 3px; white-space: nowrap; }
-    .turn-banner {
-      position: fixed; z-index: 46; top: 176px; left: 50%;
-      transform: translate(-50%, -16px); opacity: 0; pointer-events: none;
-      padding: 9px 20px; background: #c8102e; color: #fff4c2; border: 4px solid #111;
-      border-radius: 14px; box-shadow: 6px 6px 0 #111; font-weight: 1000;
-      letter-spacing: .06em; white-space: nowrap;
-    }
-    .turn-banner.show { animation: turnSlideIn 2.1s cubic-bezier(.2,.8,.2,1) both; }
-    @keyframes turnSlideIn {
-      0% { opacity: 0; transform: translate(-50%,-28px) scale(.9); }
-      14%, 78% { opacity: 1; transform: translate(-50%,0) scale(1); }
-      100% { opacity: 0; transform: translate(-50%,-14px) scale(.98); }
-    }
-    #roll-total-pop {
-      position: absolute; z-index: 32; left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.35);
-      opacity: 0; color: #fff4b0; font-size: clamp(64px, 12vw, 130px); line-height: 1;
-      font-weight: 1000; letter-spacing: -.05em; -webkit-text-stroke: 3px #7f1d1d;
-      text-shadow: 7px 7px 0 #111, 0 0 28px rgba(255,215,80,.95); pointer-events: none;
-    }
-    #roll-total-pop.show { animation: rollTotalPop 1.05s cubic-bezier(.16,1,.3,1) both; }
-    @keyframes rollTotalPop {
-      0% { opacity: 0; transform: translate(-50%,-50%) scale(.3) rotate(-9deg); }
-      22% { opacity: 1; transform: translate(-50%,-50%) scale(1.16) rotate(4deg); }
-      45%, 78% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(0); }
-      100% { opacity: 0; transform: translate(-50%,-65%) scale(.82); }
-    }
-    #btn-roll-dice { position: relative; overflow: hidden; touch-action: none; user-select: none; }
-    #btn-roll-dice.charging { animation: diceJitter .11s linear infinite; filter: brightness(1.15); }
-    @keyframes diceJitter { 0%,100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-1px) rotate(-.6deg); } 75% { transform: translateX(1px) rotate(.6deg); } }
-    .charge-track { position: absolute; height: 5px; left: 8px; right: 8px; bottom: 3px; background: rgba(0,0,0,.35); border-radius: 9px; overflow: hidden; }
-    .charge-fill { height: 100%; width: 0; background: linear-gradient(90deg,#fff4bb,#ffbf00,#fff); box-shadow: 0 0 12px #fff1a6; }
-    #tv-scoreboard {
-      display: none; position: fixed; z-index: 44; left: 50%; bottom: 18px; transform: translateX(-50%);
-      max-width: 96vw; white-space: nowrap; overflow-x: auto; padding: 9px 15px;
-      color: #fff3c4; background: rgba(8,18,14,.9); border: 4px solid #111; border-radius: 14px;
-      box-shadow: 7px 7px 0 #111; font-weight: 900; font-size: clamp(13px,2vw,22px);
-    }
-    body.tv-mode header.sticky { display: none; }
-    body.tv-mode #three-container { position: fixed; inset: 0; z-index: 20; width: 100vw; height: 100vh; max-height: none; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
-    body.tv-mode #quick-strip, body.tv-mode #game-sidebar, body.tv-mode #btn-roll-dice,
-    body.tv-mode #dice-count-picker, body.tv-mode #sidebar-toggle { display: none !important; }
-    body.tv-mode .mini-player-strip { top: 110px; }
-    body.tv-mode #tv-scoreboard { display: block; }
-    body.game-active #final-minute-banner, body.tv-mode #final-minute-banner { top: 230px; }
-    body.game-active #portal-hint-banner, body.tv-mode #portal-hint-banner { top: 278px; }
-    body.game-active #mini-player-strip { display: flex; }
-    @media (max-width: 640px) {
-      .mini-player-strip { top: 104px; width: 96vw; gap: 5px; padding: 5px; }
-      .mini-player-chip { min-width: 112px; padding: 5px 6px; }
-      .turn-banner { top: 174px; font-size: 12px; }
-      body.game-active #final-minute-banner, body.tv-mode #final-minute-banner { top: 226px; }
-      body.game-active #portal-hint-banner, body.tv-mode #portal-hint-banner { top: 270px; }
-      body.game-active #game-sidebar { top: 116px; }
-    }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-300 selection:text-red-950">
@@ -280,7 +184,7 @@
         <div class="text-6xl mb-2">🛡️✨</div>
         <h3 class="text-2xl font-black text-amber-300 tracking-wide">免死金牌發動！</h3>
         <p id="shield-broadcast-text" class="text-white font-bold mt-2 text-lg"></p>
-        <p class="text-amber-200/80 text-xs mt-2">已擋下・換下一位</p>
+        <p class="text-amber-200/80 text-xs mt-2">成功擋下這次交換／搶劫！</p>
       </div>
     </div>
   </div>
@@ -303,8 +207,9 @@
           <span>🔗</span>
         </button>
 
-        <button id="sound-toggle-btn" onclick="toggleSound()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 transition active:scale-95 text-sm sm:text-base" title="切換音效">🔊</button>
-        <button id="music-toggle-btn" onclick="toggleMusic()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 transition active:scale-95 text-sm sm:text-base" title="聖誕八音盒 BGM">🎵</button>
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 transition active:scale-95 text-sm sm:text-base" title="切換音效">
+          🔊
+        </button>
 
         <button id="leave-room-btn" onclick="openLeaveConfirmModal()" class="hidden px-3 py-1.5 rounded-full bg-black/30 hover:bg-black/50 text-xs font-bold border border-amber-200/30 transition">
           離開
@@ -355,17 +260,6 @@
             玩家 ID：<span id="display-full-uid">連線中...</span>
           </div>
         </div>
-      </div>
-
-      <!-- Mini 3D character showcase -->
-      <div class="table-card rounded-3xl p-4 sm:p-5 mb-6 grid grid-cols-1 sm:grid-cols-[1fr_240px] gap-4 items-center">
-        <div>
-          <div class="inline-flex items-center gap-2 text-xs font-black bg-amber-100 text-amber-900 border-2 border-black px-3 py-1 rounded-full mb-2">✨ 專屬角色展示台</div>
-          <h3 class="text-xl font-black text-gray-900 mb-1">挑選你的派對 3D 棋子</h3>
-          <p class="text-sm font-bold text-gray-600">角色會在迷你展示台上持續旋轉，選好頭像就能以同一個造型加入棋盤。</p>
-          <div id="lobby-character-caption" class="mt-2 text-sm font-black text-red-800">目前選擇：🎅</div>
-        </div>
-        <div class="character-stage"><canvas id="lobby-character-canvas"></canvas></div>
       </div>
 
       <!-- Action Cards -->
@@ -525,9 +419,6 @@
 
     <!-- ==================== VIEW 3: 3D ACTIVE GAME BOARD ==================== -->
     <section id="view-game" class="hidden">
-      <div id="mini-player-strip" class="mini-player-strip"></div>
-      <div id="turn-banner" class="turn-banner"></div>
-      <div id="tv-scoreboard"></div>
       <!-- Final Minute Accelerated Banner -->
       <div id="final-minute-banner" class="hidden mb-3 bg-gradient-to-r from-red-600 via-orange-600 to-red-600 text-white px-4 py-2.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 animate-pulse border-2 border-amber-300">
         <span class="text-xl">🔥</span>
@@ -545,7 +436,6 @@
         <!-- LEFT / MAIN: 3D THREE.JS VIEWPORT + HUD -->
         <div class="xl:col-span-8 flex flex-col gap-3">
           <div id="three-container">
-            <div id="roll-total-pop" aria-live="polite">12</div>
             <!-- Top-Left HUD: Timer & Round -->
             <div class="absolute top-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
               <div class="dark-glass px-3 py-1.5 rounded-2xl flex items-center gap-1.5">
@@ -559,12 +449,6 @@
 
             <!-- Top-Right HUD: Camera View Presets -->
             <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5 flex-wrap justify-end max-w-[62vw]">
-              <div class="flex items-center gap-1 p-1 rounded-xl dark-glass">
-                <button id="cam-btn-iso" onclick="setCameraMode('iso')" class="px-2 py-1 rounded-lg text-[10px] sm:text-xs font-black bg-amber-400 text-red-950">斜視</button>
-                <button id="cam-btn-top" onclick="setCameraMode('top')" class="px-2 py-1 rounded-lg text-[10px] sm:text-xs font-black text-amber-100">俯視</button>
-                <button id="cam-btn-follow" onclick="setCameraMode('follow')" class="px-2 py-1 rounded-lg text-[10px] sm:text-xs font-black text-amber-100">跟隨</button>
-              </div>
-              <button id="tv-mode-btn" onclick="toggleTVMode()" class="px-2.5 py-1.5 rounded-xl text-[10px] sm:text-xs font-black bg-amber-400 text-red-950 border-2 border-black shadow active:scale-95">📺 電視觀戰</button>
               <button id="sidebar-toggle" onclick="toggleSidebar()" class="px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-red-600 text-white border-2 border-amber-300 shadow active:scale-95">🎁 玩家</button>
               </div>
 
@@ -586,10 +470,9 @@
                 <button data-n="2" onclick="setDiceCount(2)" class="dice-n">2 顆</button>
                 <button data-n="3" onclick="setDiceCount(3)" class="dice-n">3 顆</button>
               </div>
-              <button id="btn-roll-dice" onclick="if(event.detail===0) handleDiceAction()" onpointerdown="startDiceCharge(event)" onpointerup="releaseDiceCharge(event)" onpointercancel="cancelDiceCharge()" onpointerleave="cancelDiceCharge()" class="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-sm sm:text-base shadow-2xl border-2 border-amber-200 flex items-center gap-2 transition transform active:scale-95">
+              <button id="btn-roll-dice" onclick="handleDiceAction()" class="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-sm sm:text-base shadow-2xl border-2 border-amber-200 flex items-center gap-2 transition transform active:scale-95">
                 <span id="dice-btn-icon" class="text-xl sm:text-2xl">🎲</span>
-                <span id="dice-action-label">長按蓄力・擲骰</span>
-                <span class="charge-track"><span id="charge-fill" class="charge-fill block"></span></span>
+                <span id="dice-action-label">擲 3D 骰子！</span>
               </button>
             </div>
           </div>
@@ -899,7 +782,7 @@
       { id: 'f2', icon: '🪑', title: '座位大搬風', desc: '全員起立逆時針換座位，但【禮物留在原地】！（等同全員禮物往左傳一位）', effect: 'shift_left' },
       { id: 'f3', icon: '🎤', title: '才藝換好禮', desc: '現場獻唱一段副歌（或喝一杯／做 5 下深蹲），完成可指定換禮物；不做就跟左邊的人換！', effect: 'swap_prompt' },
       { id: 'f4', icon: '🍀', title: '手氣轉移', desc: '把你的禮物交給全場「你覺得今天最倒楣的人」，與他強制互換！', effect: 'swap_prompt' },
-      { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可選擇再抽一張機會卡；否則必須跟這份禮物的原主人互換！', effect: 'return_to_owner' },
+      { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'swap_prompt' },
       { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_last' },
       { id: 'f7', icon: '🎁', title: '開箱大洗牌', desc: '場上所有「已經拆開禮物」的人，必須互相交換彼此的禮物！', effect: 'shuffle_opened' },
       { id: 'f8', icon: '💥', title: '護盾碎裂', desc: '糟糕！你的【🛡️ 免死金牌】全部歸零！（如果原本就沒有則安全無事）', effect: 'clear_shield' },
@@ -914,11 +797,6 @@
       constructor() {
         this.ctx = null;
         this.muted = false;
-        this.musicEnabled = false;
-        this.musicTimer = null;
-        this.musicIndex = 0;
-        this.finalMinute = false;
-        this.musicNotes = [659.25, 783.99, 987.77, 783.99, 698.46, 880, 1046.5, 880, 587.33, 698.46, 880, 698.46, 523.25, 659.25, 783.99, 659.25];
       }
       init() {
         if (!this.ctx) {
@@ -927,8 +805,8 @@
         }
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
       }
-      playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.14, delay = 0, force = false) {
-        if (this.muted && !force) return;
+      playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.14, delay = 0) {
+        if (this.muted) return;
         this.init();
         if (!this.ctx) return;
         const now = this.ctx.currentTime + delay;
@@ -944,7 +822,9 @@
         osc.stop(now + duration);
       }
       playDice() {
-        for (let i = 0; i < 8; i++) this.playTone(180 + Math.random() * 420, 'triangle', 0.045, 0.13, i * 0.075);
+        for (let i = 0; i < 8; i++) {
+          this.playTone(180 + Math.random() * 420, 'triangle', 0.045, 0.13, i * 0.075);
+        }
       }
       playHop() {
         this.playTone(392, 'sine', 0.08, 0.14, 0);
@@ -965,59 +845,8 @@
         this.playTone(660, 'sawtooth', 0.12, 0.08, 0.08);
         this.playTone(554, 'triangle', 0.18, 0.1, 0.16);
       }
-      playGood() {
-        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.playTone(f, 'sine', 0.34, 0.11, i * 0.065));
-        this.playTone(523, 'triangle', 0.5, 0.07, 0.04);
-      }
-      playBad() {
-        this.init();
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(115, now + 0.48);
-        gain.gain.setValueAtTime(0.10, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc.connect(gain); gain.connect(this.ctx.destination);
-        osc.start(now); osc.stop(now + 0.52);
-        this.playTone(196, 'triangle', 0.3, 0.09, 0.13);
-      }
-      playHeartbeat() {
-        this.playTone(78, 'sine', 0.12, 0.12, 0);
-        this.playTone(62, 'sine', 0.16, 0.09, 0.16);
-      }
       playEnd() {
         [523, 659, 784, 659, 784, 1046].forEach((f, i) => this.playTone(f, 'triangle', 0.26, 0.16, i * 0.13));
-      }
-      startMusic() {
-        if (this.musicEnabled) return;
-        this.init();
-        if (!this.ctx) return;
-        this.musicEnabled = true;
-        this.musicIndex = 0;
-        this.tickMusic();
-      }
-      tickMusic() {
-        if (!this.musicEnabled) return;
-        const speed = this.finalMinute ? 1.25 : 1;
-        const note = this.musicNotes[this.musicIndex % this.musicNotes.length];
-        this.playTone(note, 'sine', 0.34 / speed, 0.045, 0, true);
-        if (this.musicIndex % 4 === 0) this.playTone(note / 2, 'triangle', 0.42 / speed, 0.025, 0.02, true);
-        this.musicIndex++;
-        clearTimeout(this.musicTimer);
-        this.musicTimer = setTimeout(() => this.tickMusic(), 520 / speed);
-      }
-      stopMusic() {
-        this.musicEnabled = false;
-        clearTimeout(this.musicTimer);
-        this.musicTimer = null;
-      }
-      setFinalMinute(active) {
-        if (this.finalMinute === active) return;
-        this.finalMinute = active;
-        if (this.musicEnabled) this.tickMusic();
       }
     }
     const SFX = new SoundEngine();
@@ -1042,13 +871,6 @@
         this.starMesh = null;
         this.ornamentLights = [];
         this.snowSystem = null;
-        this.portalRing = null;
-        this.floatingSprites = [];
-        this.goldParticles = [];
-        this.giftFlights = [];
-        this.candleLights = [];
-        this.cameraShakeUntil = 0;
-        this.cameraShakePower = 0;
         this.raycaster = new THREE.Raycaster();
         this.pointer = new THREE.Vector2();
 
@@ -1091,9 +913,6 @@
         this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         this.renderer.setSize(w, h);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.18;
-        this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.container.appendChild(this.renderer.domElement);
@@ -1101,8 +920,6 @@
         this.setupLights();
         this.buildTableAndBoard();
         this.buildCenterpiece();
-        this.buildLandmarks();
-        this.buildCandles();
         this.build3DDice();
         this.buildSnowfall();
         this.bindControls();
@@ -1327,159 +1144,6 @@
         this.scene.add(centerGroup);
       }
 
-      buildLandmarks() {
-        const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...opts });
-        const tilePos = (idx) => this.tilePositions[idx] || new THREE.Vector3();
-        // Start: red-and-white festive gateway.
-        const start = new THREE.Group();
-        start.position.copy(tilePos(0)); start.position.y = 0.37;
-        [-0.78, 0.78].forEach((x, i) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.65, 12), mat(i ? 0xffffff : 0xdc2626));
-          post.position.set(x, 0.82, 0); post.castShadow = true; start.add(post);
-          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.205, 0.24, 12), mat(i ? 0xdc2626 : 0xffffff));
-          stripe.position.set(x, 0.72, 0); start.add(stripe);
-        });
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.16, 12, 32, Math.PI), mat(0xdc2626, { metalness: 0.12 }));
-        arch.position.set(0, 1.68, 0); arch.castShadow = true; start.add(arch);
-        const archTrim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.055, 8, 32, Math.PI), mat(0xffffff));
-        archTrim.position.set(0, 1.68, 0); start.add(archTrim);
-        this.scene.add(start); this.startGate = start;
-
-        // Jail: a translucent iron cage above the jail tile.
-        const jail = new THREE.Group();
-        jail.position.copy(tilePos(8)); jail.position.y = 0.42;
-        const iron = mat(0xcbd5e1, { metalness: 0.78, roughness: 0.23, transparent: true, opacity: 0.72 });
-        [-0.7, -0.23, 0.23, 0.7].forEach(x => {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.55, 8), iron);
-          bar.position.set(x, 0.78, 0); jail.add(bar);
-        });
-        [-0.7, 0.7].forEach(z => {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.55, 8), iron);
-          bar.position.set(0, 0.78, z); jail.add(bar);
-        });
-        [0.12, 1.42].forEach(y => {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 1.5), iron);
-          rail.position.y = y; jail.add(rail);
-        });
-        const lock = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 18), mat(0xfbbf24, { metalness: 0.75 }));
-        lock.position.set(0, 0.68, 0.79); jail.add(lock);
-        this.scene.add(jail); this.jailLandmark = jail;
-
-        // Portal: a slowly spinning emissive violet gateway.
-        const portal = new THREE.Group();
-        portal.position.copy(tilePos(16)); portal.position.y = 0.58;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.105, 16, 64), new THREE.MeshStandardMaterial({
-          color: 0xd8b4fe, emissive: 0x8b5cf6, emissiveIntensity: 1.7, metalness: 0.55, roughness: 0.2
-        }));
-        portal.add(ring);
-        const inner = new THREE.Mesh(new THREE.CircleGeometry(0.7, 48), new THREE.MeshBasicMaterial({
-          color: 0x8b5cf6, transparent: true, opacity: 0.18, side: THREE.DoubleSide
-        }));
-        inner.position.z = -0.02; portal.add(inner);
-        const runes = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.025, 8, 64), new THREE.MeshBasicMaterial({ color: 0xf0abfc }));
-        runes.rotation.z = Math.PI / 2; portal.add(runes);
-        this.scene.add(portal); this.portalRing = portal;
-
-        // Safe house: a warm, miniature log cabin beside tile 16.
-        const house = new THREE.Group();
-        house.position.copy(tilePos(15)); house.position.y = 0.42; house.position.x += 0.82; house.position.z -= 0.12;
-        const wood = mat(0x8b5a2b, { roughness: 0.88 });
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 0.88), wood);
-        cabin.position.y = 0.45; cabin.castShadow = true; cabin.receiveShadow = true; house.add(cabin);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.62, 4), mat(0x7f1d1d));
-        roof.position.y = 1.08; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.82); roof.castShadow = true; house.add(roof);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.43, 0.035), mat(0x3f2414));
-        door.position.set(0, 0.25, 0.46); house.add(door);
-        const windowMat = mat(0xfde68a, { emissive: 0xf59e0b, emissiveIntensity: 1.25 });
-        [-0.32, 0.32].forEach(x => {
-          const win = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.17, 0.04), windowMat);
-          win.position.set(x, 0.53, 0.46); house.add(win);
-        });
-        this.scene.add(house); this.safeHouse = house;
-      }
-
-      buildCandles() {
-        const positions = [
-          [-7.1, -7.1], [0, -7.35], [7.1, -7.1],
-          [7.35, 0], [7.1, 7.1], [-7.1, 7.1], [-7.35, 0]
-        ];
-        positions.forEach(([x, z], i) => {
-          const group = new THREE.Group();
-          group.position.set(x, 0.28, z);
-          const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.58, 14), new THREE.MeshStandardMaterial({ color: 0xfff1c2, roughness: 0.88 }));
-          wax.position.y = 0.29; wax.castShadow = true; group.add(wax);
-          const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 6), new THREE.MeshBasicMaterial({ color: 0x292524 }));
-          wick.position.y = 0.62; group.add(wick);
-          const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
-          flame.scale.set(0.72, 1.6, 0.72); flame.position.y = 0.76; group.add(flame);
-          const light = new THREE.PointLight(0xffa54a, 0.9, 4.2);
-          light.position.y = 0.83; group.add(light);
-          this.scene.add(group);
-          this.candleLights.push({ group, flame, light, phase: i * 0.83 });
-        });
-      }
-
-      cameraShake(power = 0.18, duration = 220) {
-        this.cameraShakePower = Math.max(this.cameraShakePower, power);
-        this.cameraShakeUntil = Math.max(this.cameraShakeUntil, performance.now() + duration);
-      }
-
-      showRollTotal(total) {
-        const el = document.getElementById('roll-total-pop');
-        if (!el) return;
-        el.textContent = `+${total}`;
-        el.classList.remove('show');
-        void el.offsetWidth;
-        el.classList.add('show');
-      }
-
-      spawnGoldBurst(position) {
-        if (!this.scene) return;
-        for (let i = 0; i < 22; i++) {
-          const mesh = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.055 + Math.random() * 0.055, 0),
-            new THREE.MeshBasicMaterial({ color: [0xfde047, 0xfff1a8, 0xf59e0b][i % 3], transparent: true })
-          );
-          mesh.position.copy(position).add(new THREE.Vector3(0, 0.55, 0));
-          this.scene.add(mesh);
-          const angle = Math.random() * Math.PI * 2, speed = 1.2 + Math.random() * 2.4;
-          this.goldParticles.push({ mesh, velocity: new THREE.Vector3(Math.cos(angle) * speed, 1.5 + Math.random() * 2.6, Math.sin(angle) * speed), life: 0.85 });
-        }
-      }
-
-      showFloatingText(uid, text) {
-        const token = this.playerTokens.get(uid);
-        if (!token || !this.scene) return;
-        const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 96;
-        const ctx = canvas.getContext('2d');
-        ctx.font = '900 54px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 10; ctx.strokeStyle = '#111111'; ctx.strokeText(text, 128, 48);
-        ctx.fillStyle = '#ffe16b'; ctx.fillText(text, 128, 48);
-        const tex = new THREE.CanvasTexture(canvas);
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-        sprite.position.copy(token.group.position).add(new THREE.Vector3(0, 3.0, 0));
-        sprite.scale.set(2.2, 0.83, 1); this.scene.add(sprite);
-        this.floatingSprites.push({ sprite, life: 1.25, tex });
-      }
-
-      animateGiftFlights(pairs) {
-        if (!this.scene || !Array.isArray(pairs)) return;
-        pairs.forEach(([fromUid, toUid], index) => {
-          const from = this.playerTokens.get(fromUid)?.group.position;
-          const to = this.playerTokens.get(toUid)?.group.position;
-          if (!from || !to) return;
-          const gift = new THREE.Group();
-          const colors = [0xdc2626, 0x2563eb, 0x16a34a, 0x9333ea];
-          const color = colors[index % colors.length];
-          const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.38), new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.18 }));
-          const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.35, 0.4), new THREE.MeshStandardMaterial({ color: 0xffd34e, metalness: 0.55 }));
-          const ribbon2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.09), ribbon.material);
-          gift.add(box, ribbon, ribbon2);
-          gift.position.copy(from).add(new THREE.Vector3(0, 1.2, 0)); this.scene.add(gift);
-          this.giftFlights.push({ gift, from: from.clone().add(new THREE.Vector3(0, 1.2, 0)), to: to.clone().add(new THREE.Vector3(0, 1.2, 0)), age: 0, duration: 0.95, offset: index * 0.035 });
-        });
-      }
-
       createDiceFaceTexture(num) {
         const canvas = document.createElement('canvas');
         canvas.width = 128;
@@ -1533,7 +1197,7 @@
         }
       }
 
-      triggerDiceRoll(vals, byUid, onComplete, chargePower = 0.25) {
+      triggerDiceRoll(vals, byUid, onComplete) {
         (this.diceList || []).forEach(m => this.scene.remove(m));
         const tok = this.playerTokens.get(byUid);
         const origin = tok ? tok.group.position.clone() : new THREE.Vector3(0, 0.34, 0);
@@ -1558,7 +1222,7 @@
           this.scene.add(mesh);
           return mesh;
         });
-        this.diceAnim = { elapsed: 0, duration: 0.85 + Math.max(0, Math.min(1, chargePower)) * 0.85, hold: 0.9, done: false, onComplete, total: vals.reduce((a, b) => a + b, 0), origin: origin.clone(), byUid };
+        this.diceAnim = { elapsed: 0, duration: 1.0, hold: 1.4, done: false, onComplete };
       }
 
       buildSnowfall() {
@@ -1606,6 +1270,29 @@
       }
 
       buildCharacter(av, colorHex) {
+        const built = this.buildProceduralCharacter(av, colorHex);   // 先顯示內建棋子，GLB 載入完成後自動替換
+        const cfg = CHARACTER_GLB_MODELS[av];
+        if (cfg && glbLoader) {
+          loadGLBTemplate(cfg.url).then(gltf => {
+            if (!gltf || !built.B.parent) return;
+            const inst = instantiateGLB(gltf, cfg);
+            while (built.B.children.length) {
+              const ch = built.B.children[0];
+              ch.traverse(o => {
+                if (o.geometry) o.geometry.dispose();
+                if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+              });
+              built.B.remove(ch);
+            }
+            built.B.add(inst.wrapper);
+            Object.assign(built.u, { isGLB: true, legL: null, legR: null, armL: null, armR: null, tail: null, floatY: 0,
+              mixer: inst.mixer, actions: inst.actions, curAction: inst.curAction });
+          });
+        }
+        return built;
+      }
+
+      buildProceduralCharacter(av, colorHex) {
         const hexOf = new THREE.Color(colorHex).getHex();
         const SP = {
           '🎅': [0xffd9b3, 0xdc2626, 0xdc2626, 0x111111], '🤶': [0xffd9b3, 0xdc2626, 0x7f1d1d, 0x111111],
@@ -1725,21 +1412,19 @@
             const token = this.playerTokens.get(p.uid);
             token.slotPos = targetVec;
             if (token.currentTile !== p.position) {
-              if (this.diceAnim && !this.diceAnim.done && this.diceAnim.byUid === p.uid) {
-                token.pendingMove = { position: p.position, targetVec: targetVec.clone() };
+              const diff = (p.position - token.currentTile + 20) % 20;
+              const steps = [];
+              if (diff > 0 && diff <= 18) {
+                for (let s = 1; s <= diff; s++) {
+                  const nextT = (token.currentTile + s) % 20;
+                  steps.push(s === diff ? targetVec : this.tilePositions[nextT].clone());
+                }
               } else {
-                const diff = (p.position - token.currentTile + 20) % 20;
-                const steps = [];
-                if (diff > 0 && diff <= 18) {
-                  for (let s = 1; s <= diff; s++) {
-                    const nextT = (token.currentTile + s) % 20;
-                    steps.push(s === diff ? targetVec : this.tilePositions[nextT].clone());
-                  }
-                } else steps.push(targetVec);
-                token.currentTile = p.position;
-                token.hopQueue = steps;
-                token.hopProgress = 1;
+                steps.push(targetVec);
               }
+              token.currentTile = p.position;
+              token.hopQueue = steps;
+              token.hopProgress = 1;
             } else if (token.hopQueue.length === 0 && token.hopProgress >= 1) {
               token.group.position.lerp(targetVec, 0.35);
             }
@@ -1765,24 +1450,6 @@
           this.targetRadius = isPortalMode ? 24 : 14.5;
           this.targetPhi = Math.PI * (isPortalMode ? 0.31 : 0.28);
         }
-      }
-
-      releasePendingMove(uid) {
-        const token = this.playerTokens.get(uid);
-        if (!token || !token.pendingMove) return;
-        const pending = token.pendingMove;
-        const diff = (pending.position - token.currentTile + 20) % 20;
-        const steps = [];
-        if (diff > 0 && diff <= 18) {
-          for (let s = 1; s <= diff; s++) {
-            const nextT = (token.currentTile + s) % 20;
-            steps.push(s === diff ? pending.targetVec : this.tilePositions[nextT].clone());
-          }
-        } else steps.push(pending.targetVec);
-        token.currentTile = pending.position;
-        token.hopQueue = steps;
-        token.hopProgress = 1;
-        token.pendingMove = null;
       }
 
       setCameraPreset(mode, activePlayerPos = null) {
@@ -1932,18 +1599,6 @@
           o.mesh.material.emissiveIntensity = 0.45 + 0.55 * Math.sin(elapsed * 3.2 + o.phase);
         });
 
-        if (this.portalRing) {
-          this.portalRing.rotation.y = elapsed * 0.72;
-          this.portalRing.rotation.z = Math.sin(elapsed * 1.3) * 0.08;
-          this.portalRing.scale.setScalar(1 + Math.sin(elapsed * 2.5) * 0.045);
-        }
-        this.candleLights.forEach(c => {
-          const flicker = 0.82 + Math.sin(elapsed * 11 + c.phase) * 0.12 + Math.random() * 0.08;
-          c.flame.scale.y = 1.45 + flicker * 0.24;
-          c.flame.rotation.z = Math.sin(elapsed * 7 + c.phase) * 0.12;
-          c.light.intensity = 0.72 + flicker * 0.62;
-        });
-
         if (this.snowSystem) {
           const pos = this.snowSystem.geometry.attributes.position.array;
           for (let i = 0; i < pos.length; i += 3) {
@@ -1967,15 +1622,7 @@
             m.position.y = d.land.y + (1 - ease) * (d.start.y - d.land.y) + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 1.6;
             m.rotation.set(L(d.sr.x, d.er.x, ease), L(d.sr.y, d.er.y, ease), L(d.sr.z, d.er.z, ease));
           });
-          if (t >= 1 && !a.done) {
-            a.done = true;
-            this.showRollTotal(a.total);
-            this.cameraShake(0.22, 260);
-            this.spawnGoldBurst(a.origin);
-            SFX.playLand();
-            if (a.byUid) this.releasePendingMove(a.byUid);
-            if (a.onComplete) a.onComplete();
-          }
+          if (t >= 1 && !a.done) { a.done = true; if (a.onComplete) a.onComplete(); }
           if (a.elapsed > a.duration + a.hold) {
             this.diceList.forEach(m => this.scene.remove(m));
             this.diceList = [];
@@ -1999,9 +1646,6 @@
             token.group.position.y += Math.sin(t * Math.PI) * 0.4;
             if (t >= 1 && token.hopQueue.length === 0) {
               SFX.playLand();
-              const landedPos = this.tilePositions[token.currentTile];
-              if (landedPos) this.spawnGoldBurst(landedPos);
-              this.cameraShake(0.12, 150);
               const landedMesh = this.tileMeshes[token.currentTile];
               if (landedMesh) landedMesh.position.y = 0.42;
             }
@@ -2015,10 +1659,29 @@
             let dy = u.yaw - u.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
             u.body.rotation.y += dy * 0.22;
             const k = 0.4, sw = mv ? w * 0.8 : 0;
-            u.legL.rotation.x += (sw - u.legL.rotation.x) * k;
-            u.legR.rotation.x += (-sw - u.legR.rotation.x) * k;
-            u.armL.rotation.x += (-sw - u.armL.rotation.x) * k;
-            u.armR.rotation.x += (sw - u.armR.rotation.x) * k;
+            if (u.legL) {
+              u.legL.rotation.x += (sw - u.legL.rotation.x) * k;
+              u.legR.rotation.x += (-sw - u.legR.rotation.x) * k;
+              u.armL.rotation.x += (-sw - u.armL.rotation.x) * k;
+              u.armR.rotation.x += (sw - u.armR.rotation.x) * k;
+            }
+            if (u.isGLB) {
+              if (u.mixer) {
+                u.mixer.update(dt);
+                const want = mv ? (u.actions.walk || null) : (u.actions.idle || null);
+                if (want !== u.curAction) {
+                  if (u.curAction) u.curAction.fadeOut(0.2);
+                  if (want) want.reset().fadeIn(0.2).play();
+                  u.curAction = want;
+                }
+              }
+              if (!(u.actions && u.actions.walk)) {   // 模型沒有走路動畫 → Q 彈搖擺代替
+                u.body.rotation.z += ((mv ? w * 0.14 : 0) - u.body.rotation.z) * 0.25;
+                const sq = mv ? 1 + Math.sin(elapsed * 18) * 0.055 : 1 + Math.sin(elapsed * 2.4 + u.phase) * 0.015;
+                const inv = 1 / Math.sqrt(sq);
+                u.body.scale.set(inv, sq, inv);
+              }
+            }
             u.body.rotation.x += ((mv ? 0.12 : 0) - u.body.rotation.x) * 0.2;
             u.body.position.y = 0.06 + u.floatY + (mv ? Math.abs(w) * 0.06 : Math.sin(elapsed * 2 + u.phase) * 0.02);
             if (u.tail) u.tail.rotation.y = Math.sin(elapsed * (mv ? 14 : 3) + u.phase) * 0.4;
@@ -2031,171 +1694,11 @@
           }
         });
 
-        // Camera micro-shake, gold sparkle, gift parabolas and shield popups.
-        if (performance.now() < this.cameraShakeUntil) {
-          const strength = this.cameraShakePower * (0.55 + Math.random() * 0.45);
-          this.camera.position.x += (Math.random() - 0.5) * strength;
-          this.camera.position.y += (Math.random() - 0.5) * strength;
-        } else this.cameraShakePower = 0;
-
-        for (let i = this.goldParticles.length - 1; i >= 0; i--) {
-          const p = this.goldParticles[i]; p.life -= dt;
-          p.velocity.y -= dt * 4.8;
-          p.mesh.position.addScaledVector(p.velocity, dt);
-          p.mesh.rotation.x += dt * 7; p.mesh.rotation.y += dt * 5;
-          p.mesh.material.opacity = Math.max(0, p.life / 0.85);
-          if (p.life <= 0) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); this.goldParticles.splice(i, 1); }
-        }
-        for (let i = this.giftFlights.length - 1; i >= 0; i--) {
-          const f = this.giftFlights[i]; f.age += dt;
-          const t = Math.min(1, Math.max(0, (f.age - f.offset) / f.duration));
-          const smooth = t * t * (3 - 2 * t);
-          f.gift.position.lerpVectors(f.from, f.to, smooth);
-          f.gift.position.y += Math.sin(t * Math.PI) * 2.1;
-          f.gift.rotation.set(t * Math.PI * 2, t * Math.PI * 3, Math.sin(t * Math.PI) * 0.35);
-          if (t >= 1) { this.scene.remove(f.gift); f.gift.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); this.giftFlights.splice(i, 1); }
-        }
-        for (let i = this.floatingSprites.length - 1; i >= 0; i--) {
-          const f = this.floatingSprites[i]; f.life -= dt;
-          f.sprite.position.y += dt * 1.05;
-          f.sprite.material.opacity = Math.max(0, f.life / 1.25);
-          if (f.life <= 0) { this.scene.remove(f.sprite); f.tex.dispose(); f.sprite.material.dispose(); this.floatingSprites.splice(i, 1); }
-        }
-
         this.renderer.render(this.scene, this.camera);
       }
     }
 
     const board3D = new Monopoly3DEngine('three-container');
-    let lobbyShowcase = null;
-
-    function updateLobbyCharacterPreview() {
-      if (!lobbyShowcase) return;
-      if (lobbyShowcase.character) {
-        lobbyShowcase.scene.remove(lobbyShowcase.character);
-        lobbyShowcase.character.traverse(o => {
-          if (o.geometry) o.geometry.dispose();
-          if (o.material) {
-            const mats = Array.isArray(o.material) ? o.material : [o.material];
-            mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-          }
-        });
-      }
-      const built = board3D.buildCharacter(selectedAvatar, PLAYER_COLORS[0]);
-      const character = new THREE.Group();
-      character.add(built.B);
-      character.position.y = 0.26;
-      lobbyShowcase.scene.add(character);
-      lobbyShowcase.character = character;
-      const cap = document.getElementById('lobby-character-caption');
-      if (cap) cap.textContent = `目前選擇：${selectedAvatar} 你的專屬棋子`;
-    }
-
-    function initLobbyCharacterShowcase() {
-      const canvas = document.getElementById('lobby-character-canvas');
-      if (!canvas || lobbyShowcase) return;
-      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(canvas.clientWidth || 220, canvas.clientHeight || 205, false);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.25;
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(35, (canvas.clientWidth || 220) / (canvas.clientHeight || 205), 0.1, 40);
-      camera.position.set(3.4, 2.9, 5.4); camera.lookAt(0, 1.15, 0);
-      scene.add(new THREE.HemisphereLight(0xfff7d6, 0x76552b, 1.35));
-      const key = new THREE.DirectionalLight(0xffffff, 1.55); key.position.set(3, 6, 4); scene.add(key);
-      const fill = new THREE.PointLight(0xfbbf24, 1.1, 8); fill.position.set(-2, 2, 1); scene.add(fill);
-      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.12, 0.22, 48), new THREE.MeshStandardMaterial({ color: 0x8b5e20, metalness: 0.55, roughness: 0.28 }));
-      pedestal.position.y = 0.12; pedestal.castShadow = true; scene.add(pedestal);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.95, 0.08, 48), new THREE.MeshStandardMaterial({ color: 0xffe7a0, metalness: 0.38, roughness: 0.25 }));
-      top.position.y = 0.27; scene.add(top);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.035, 8, 64), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x8a5c12, emissiveIntensity: 0.4, metalness: 0.8 }));
-      ring.rotation.x = Math.PI / 2; ring.position.y = 0.18; scene.add(ring);
-      lobbyShowcase = { renderer, scene, camera, character: null, ring };
-      updateLobbyCharacterPreview();
-      const resize = () => {
-        if (!lobbyShowcase) return;
-        const w = canvas.clientWidth || 220, h = canvas.clientHeight || 205;
-        renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-      };
-      lobbyShowcase.resize = resize;
-      window.addEventListener('resize', resize);
-      const clock = new THREE.Clock();
-      const animateShowcase = () => {
-        if (!lobbyShowcase) return;
-        const t = clock.getElapsedTime();
-        if (lobbyShowcase.character) {
-          lobbyShowcase.character.rotation.y = t * 0.85;
-          lobbyShowcase.character.position.y = 0.26 + Math.sin(t * 2.2) * 0.045;
-        }
-        lobbyShowcase.ring.rotation.z = t * -0.45;
-        renderer.render(scene, camera);
-        requestAnimationFrame(animateShowcase);
-      };
-      animateShowcase();
-    }
-
-    function dispatchGiftFlightAnimation() {
-      const flight = currentRoom?.giftFlight;
-      if (!flight || !flight.timestamp || flight.timestamp === lastGiftFlightTs) return;
-      lastGiftFlightTs = flight.timestamp;
-      if (Date.now() - flight.timestamp > 4500) return;
-      board3D.animateGiftFlights(flight.pairs || []);
-    }
-
-    window.startDiceCharge = (event) => {
-      const btn = document.getElementById('btn-roll-dice');
-      if (!btn || btn.disabled || diceCharging) return;
-      SFX.init();
-      diceCharging = true;
-      chargeFullCuePlayed = false;
-      diceChargeStart = performance.now();
-      btn.classList.add('charging');
-      const fill = document.getElementById('charge-fill');
-      const tick = () => {
-        if (!diceCharging) return;
-        const power = Math.min(1, (performance.now() - diceChargeStart) / 1450);
-        if (fill) fill.style.width = `${Math.round(power * 100)}%`;
-        if (power >= 1 && !chargeFullCuePlayed) {
-          chargeFullCuePlayed = true;
-          SFX.playTone(1046, 'sine', 0.07, 0.035);
-        }
-        diceChargeFrame = requestAnimationFrame(tick);
-      };
-      tick();
-    };
-    window.cancelDiceCharge = () => {
-      if (!diceCharging) return;
-      diceCharging = false;
-      if (diceChargeFrame) cancelAnimationFrame(diceChargeFrame);
-      diceChargeFrame = null;
-      const btn = document.getElementById('btn-roll-dice');
-      if (btn) btn.classList.remove('charging');
-      const fill = document.getElementById('charge-fill');
-      if (fill) fill.style.width = '0%';
-    };
-    window.releaseDiceCharge = async () => {
-      if (!diceCharging) return;
-      const power = Math.min(1, (performance.now() - diceChargeStart) / 1450);
-      pendingChargePower = Math.max(0.12, power);
-      window.cancelDiceCharge();
-      SFX.playTone(880 + pendingChargePower * 420, 'triangle', 0.16, 0.12);
-      await window.handleDiceAction();
-    };
-
-    window.toggleTVMode = () => {
-      tvModeActive = !tvModeActive;
-      document.body.classList.toggle('tv-mode', tvModeActive);
-      const btn = document.getElementById('tv-mode-btn');
-      if (btn) btn.textContent = tvModeActive ? '✕ 離開觀戰' : '📺 電視觀戰';
-      if (tvModeActive && document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else if (!tvModeActive && document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
-      board3D.setCameraPreset('iso');
-      window.setCameraMode('iso');
-    };
 
     window.setCameraMode = (mode) => {
       const activePlayer = currentRoom?.players?.[currentRoom.currentTurnIndex];
@@ -2229,17 +1732,6 @@
     let lastRollSeen = null;
     let diceCount = 1;
     let pendingVals = null;
-    let pendingChargePower = 0.25;
-    let diceCharging = false;
-    let chargeFullCuePlayed = false;
-    let diceChargeStart = 0;
-    let diceChargeFrame = null;
-    let lastTurnBannerKey = '';
-    let lastShieldCounts = {};
-    let lastGiftFlightTs = 0;
-    let lastFinalMinuteSecond = null;
-    let tvModeActive = false;
-    let cameraPresetInitialized = false;
 
     // Standalone P2P Multiplayer State (for Netlify / external hosting)
     let useP2PMode = false;
@@ -2321,7 +1813,6 @@
       selectedAvatar = av;
       SFX.playHop();
       renderAvatarPicker();
-      updateLobbyCharacterPreview();
     };
 
     function getStableUid() {
@@ -2515,7 +2006,7 @@
           laps: 0,
           shields: 0,
           skipTurns: 0,
-          gift: { opened: false, label: '神秘未拆禮物 #1', originalOwnerUid: currentUser.uid },
+          gift: { opened: false, label: '神秘未拆禮物 #1' },
           stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
         }],
         logs: [{
@@ -2566,7 +2057,7 @@
                 const newPlayer = {
                   ...msg.player,
                   color: PLAYER_COLORS[p2pRoomState.players.length % PLAYER_COLORS.length],
-                  gift: { opened: false, label: `神秘未拆禮物 #${num}`, originalOwnerUid: msg.player.uid }
+                  gift: { opened: false, label: `神秘未拆禮物 #${num}` }
                 };
                 p2pRoomState = {
                   ...p2pRoomState,
@@ -2716,7 +2207,7 @@
             laps: 0,
             shields: 0,
             skipTurns: 0,
-            gift: { opened: false, label: `神秘未拆禮物 #${num}`, originalOwnerUid: currentUser.uid },
+            gift: { opened: false, label: `神秘未拆禮物 #${num}` },
             stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
           }];
           const updatedLogs = [{
@@ -2780,11 +2271,6 @@
 
       document.getElementById('view-landing').classList.add('hidden');
       document.body.classList.toggle('game-active', currentRoom.status === 'playing');
-      if (currentRoom.status !== 'playing' && tvModeActive) {
-        tvModeActive = false;
-        document.body.classList.remove('tv-mode');
-        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      }
       document.getElementById('view-lobby').classList.toggle('hidden', currentRoom.status !== 'lobby');
       document.getElementById('view-game').classList.toggle('hidden', currentRoom.status !== 'playing');
       document.getElementById('view-finished').classList.toggle('hidden', currentRoom.status !== 'finished');
@@ -2796,10 +2282,6 @@
       } else if (currentRoom.status === 'playing') {
         stopConfetti();
         board3D.init();
-        if (!cameraPresetInitialized) {
-          window.setCameraMode('iso');
-          cameraPresetInitialized = true;
-        }
         renderGameUI();
         startTimerLoop();
         checkActiveEventModal();
@@ -2813,7 +2295,6 @@
     }
 
     function renderLobby() {
-      if (lobbyShowcase?.resize) requestAnimationFrame(() => lobbyShowcase?.resize?.());
       document.getElementById('lobby-room-code').textContent = currentRoom.roomCode;
       document.getElementById('lobby-player-count').textContent = currentRoom.players.length;
 
@@ -2893,9 +2374,8 @@
     window.addProxyPlayer = async () => {
       if (!isHost() || !currentRoom) return;
       const idx = currentRoom.players.length + 1;
-      const proxyUid = 'proxy_' + crypto.randomUUID().slice(0, 8);
       const newPlayer = {
-        uid: proxyUid,
+        uid: 'proxy_' + crypto.randomUUID().slice(0, 8),
         name: `現場玩家 ${idx}`,
         avatar: AVATARS[idx % AVATARS.length],
         color: PLAYER_COLORS[currentRoom.players.length % PLAYER_COLORS.length],
@@ -2904,7 +2384,7 @@
         laps: 0,
         shields: 0,
         skipTurns: 0,
-        gift: { opened: false, label: `神秘禮物 #${idx}`, originalOwnerUid: proxyUid },
+        gift: { opened: false, label: `神秘禮物 #${idx}` },
         stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
       };
       await syncUpdateRoom({ players: [...currentRoom.players, newPlayer] });
@@ -2926,13 +2406,8 @@
       const now = Date.now();
       const s = currentRoom.settings;
       const timerEndAt = s.endMode === 'timer' ? now + s.timerMinutes * 60 * 1000 : null;
-      // 舊房間尚未開始遊戲前，每位玩家手上的起始禮物仍視為本人帶來。
-      const playersWithGiftOrigins = currentRoom.players.map(p => ({
-        ...p, gift: { ...(p.gift || {}), originalOwnerUid: p.gift?.originalOwnerUid || p.gift?.ownerUid || p.uid }
-      }));
 
       await syncUpdateRoom({
-        players: playersWithGiftOrigins,
         status: 'playing',
         gameStartedAt: now,
         timerEndAt,
@@ -2972,50 +2447,10 @@
       if (lastRollSeen === null) lastRollSeen = lr ? lr.id : '';
       else if (lr && lr.id !== lastRollSeen) {
         lastRollSeen = lr.id;
-        if (!lr.id.endsWith(currentUser.uid) && !isRollingLocal) board3D.triggerDiceRoll(lr.vals || [lr.v], lr.by, null, lr.power || 0.25);
+        if (!lr.id.endsWith(currentUser.uid) && !isRollingLocal) board3D.triggerDiceRoll(lr.vals || [lr.v], lr.by);
       }
 
       board3D.syncPlayers(players, currentRoom.currentTurnIndex, isPortal && (isMyTurn || hostFlag));
-      dispatchGiftFlightAnimation();
-
-      // Local visual response when any player's shield count increases.
-      const nextShieldCounts = {};
-      players.forEach(p => {
-        nextShieldCounts[p.uid] = p.shields;
-        if (lastShieldCounts[p.uid] !== undefined && p.shields > lastShieldCounts[p.uid]) {
-          board3D.showFloatingText(p.uid, `🛡️+${p.shields - lastShieldCounts[p.uid]}`);
-        }
-      });
-      lastShieldCounts = nextShieldCounts;
-
-      // Always-visible compact player/action strip for table-side and TV viewing.
-      const actionLabel = currentRoom.turnPhase === 'waiting_roll' ? '等待擲骰' :
-        currentRoom.turnPhase === 'choosing_portal' ? '選擇任意門' :
-        currentRoom.turnPhase === 'showing_card' ? '事件處理中' : '遊戲進行中';
-      document.getElementById('mini-player-strip').innerHTML = players.map((p, idx) => {
-        const tile = TILES[p.position];
-        const active = idx === currentRoom.currentTurnIndex;
-        return `<div class="mini-player-chip ${active ? 'active' : ''}" style="border-color:${p.color}">
-          <div class="flex items-center gap-1.5">
-            <span class="text-lg">${p.avatar}</span>
-            <span class="mini-name">${escapeHtml(p.name)}</span>
-            ${active ? '<span class="text-[9px] font-black text-red-700">▶</span>' : ''}
-          </div>
-          <div class="mini-meta">#${tile.num} ${escapeHtml(tile.name)} ${active ? '・' + actionLabel : ''}</div>
-          <div class="mini-meta">🛡️ ${p.shields}　${p.gift.opened ? '🎁 已拆' : '🔒 未拆'}</div>
-        </div>`;
-      }).join('');
-      document.getElementById('tv-scoreboard').textContent =
-        `🎄 ${players.map(p => `${p.avatar}${p.name} 🛡️${p.shields} ${p.gift.opened ? '🎁' : '🔒'}`).join('　｜　')}`;
-
-      // Slide-in turn announcement, only when the active seat changes.
-      const bannerKey = `${currentPlayer.uid}:${currentRoom.roundNumber}`;
-      if (bannerKey !== lastTurnBannerKey) {
-        lastTurnBannerKey = bannerKey;
-        const banner = document.getElementById('turn-banner');
-        banner.textContent = `🎲 輪到 ${currentPlayer.avatar} ${currentPlayer.name} 行動！`;
-        banner.classList.remove('show'); void banner.offsetWidth; banner.classList.add('show');
-      }
 
       document.getElementById('tab-btn-host').classList.toggle('hidden', !hostFlag);
       document.getElementById('final-minute-banner').classList.toggle('hidden', !isFinalMode);
@@ -3155,13 +2590,6 @@
         iconEl.textContent = diffSec <= 60 ? '🔥' : '⏱️';
         labelEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
-        SFX.setFinalMinute(diffSec <= 60 && diffSec > 0);
-        if (diffSec > 0 && diffSec <= 60 && lastFinalMinuteSecond !== diffSec) {
-          lastFinalMinuteSecond = diffSec;
-          SFX.playHeartbeat();
-        } else if (diffSec > 60) {
-          lastFinalMinuteSecond = null;
-        }
         if (isHost() && currentRoom.status === 'playing') {
           if (diffSec <= 60 && diffSec > 0 && s.autoFinalMinute && !s.noShieldFinalMinute) {
             syncUpdateRoom({
@@ -3233,13 +2661,11 @@
       const vals = Array.from({ length: diceCount }, () => Math.floor(Math.random() * 6) + 1);
       const roll = vals.reduce((a, b) => a + b, 0);
       pendingVals = vals;
-      const chargePower = pendingChargePower || 0.25;
       board3D.triggerDiceRoll(vals, player.uid, async () => {
         isRollingLocal = false;
         await executeMove(idx, roll, false);
         pendingVals = null;
-        pendingChargePower = 0.25;
-      }, chargePower);
+      });
     };
 
     async function executeMove(playerIdx, steps, isEffectMove = false, overrideTargetPos = null) {
@@ -3354,7 +2780,7 @@
       await syncUpdateRoom({
         players,
         lastDice: (!isEffectMove && overrideTargetPos === null && steps > 0) ? steps : currentRoom.lastDice,
-        lastRoll: (!isEffectMove && overrideTargetPos === null && steps > 0) ? { v: steps, vals: pendingVals || [steps], power: pendingChargePower, by: player.uid, id: Date.now() + '_' + currentUser.uid } : (currentRoom.lastRoll || null),
+        lastRoll: (!isEffectMove && overrideTargetPos === null && steps > 0) ? { v: steps, vals: pendingVals || [steps], by: player.uid, id: Date.now() + '_' + currentUser.uid } : (currentRoom.lastRoll || null),
         turnPhase: nextPhase,
         extraRollPending,
         activeEvent,
@@ -3386,7 +2812,6 @@
       const ev = currentRoom.activeEvent;
       const overlay = document.getElementById('modal-card-overlay');
 
-      if (ev && ev.shieldResolved) closeModal('modal-swap-gifts');
       if (!ev || currentRoom.turnPhase !== 'showing_card') {
         overlay.classList.add('hidden');
         return;
@@ -3415,13 +2840,7 @@
       const actionArea = document.getElementById('card-action-area');
 
       let buttonsHtml = '';
-      const canFinishBlockedEvent = ev.shieldResolved && (ev.shieldResolvedBy === currentUser.uid || isHost());
-      if (ev.shieldResolved) {
-        buttonsHtml = canFinishBlockedEvent
-          ? `<div class="rounded-xl bg-emerald-100 border-2 border-black px-3 py-2 text-emerald-950 text-center font-black text-sm">🛡️ ${escapeHtml(ev.shieldResolvedName || '玩家')} 已成功擋下這次事件！</div>
-             <button onclick="completeTurn()" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-700 to-emerald-700 text-white font-black text-sm shadow-lg">🛡️ 已擋下・換下一位</button>`
-          : `<div class="py-3 px-4 rounded-xl bg-emerald-100 border-2 border-black text-emerald-900 font-black text-sm text-center">🛡️ 事件已被擋下，等待換下一位...</div>`;
-      } else if (canControl) {
+      if (canControl) {
         if (ev.effect === 'shift_left') {
           buttonsHtml += `<button onclick="shiftAllGifts('left', true)" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow">⬅️ 一鍵同步全員左傳並結束回合</button>`;
         } else if (ev.effect === 'shift_right') {
@@ -3432,21 +2851,6 @@
           buttonsHtml += `<button onclick="shuffleOpenedGifts(true)" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow">🎁 一鍵開箱大洗牌並結束回合</button>`;
         } else if (['bomb', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
           buttonsHtml += forcedSwapHtml(ev);
-        } else if (ev.effect === 'return_to_owner') {
-          const actor = currentRoom.players.find(p => p.uid === ev.actorUid);
-          const gift = actor?.gift || {};
-          const originUid = gift.originalOwnerUid || gift.ownerUid || null;
-          const originPlayer = originUid ? currentRoom.players.find(p => p.uid === originUid) : null;
-          if (originUid && originUid === ev.actorUid) {
-            buttonsHtml += `<div class="rounded-xl bg-emerald-50 border-2 border-black p-3 text-center text-emerald-950 font-black text-sm">🎉 你拿到的是自己帶來的禮物！可以選擇再抽一張機會卡。</div>
-              <button onclick="drawChanceForReturn()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-black text-sm shadow-lg border-2 border-black">🎲 再抽一次機會卡</button>
-              <button onclick="completeTurn()" class="w-full py-2.5 rounded-xl bg-white border-2 border-black text-gray-800 font-black text-sm shadow">✅ 不抽了・完成回合</button>`;
-          } else if (originPlayer) {
-            buttonsHtml += `<div class="rounded-xl bg-amber-50 border-2 border-black p-3 text-center text-amber-950 font-black text-sm">🏠 這份禮物原本是 ${originPlayer.avatar} ${escapeHtml(originPlayer.name)} 帶來的，必須與原主人互換。</div>
-              <button onclick="returnGiftToOwner()" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-amber-500 text-white font-black text-sm shadow-lg border-2 border-black">🏠 與原主人 ${originPlayer.avatar} ${escapeHtml(originPlayer.name)} 交換禮物</button>`;
-          } else {
-            buttonsHtml += `<div class="rounded-xl bg-red-50 border-2 border-black p-3 text-center text-red-900 font-bold text-sm">⚠️ 找不到這份禮物的原主人資料。這可能是舊房間的禮物紀錄，請由關主確認。</div>`;
-          }
         } else if (['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek'].includes(ev.effect)) {
           buttonsHtml += `<button onclick="openSwapModal()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow">🤝 開啟兩人互換禮物工具</button>`;
         }
@@ -3471,11 +2875,7 @@
         setTimeout(() => {
           if (currentRoom?.turnPhase === 'showing_card' && currentRoom?.activeEvent?.timestamp === ev.timestamp) {
             overlay.classList.remove('hidden');
-            const goodEffects = new Set(['extra_roll', 'add_shield', 'move_forward_2']);
-            const badEffects = new Set(['clear_shield', 'skip_turn', 'move_back_3', 'jail', 'rob', 'bomb', 'size_swap', 'swap_last']);
-            if (goodEffects.has(ev.effect) || ['go', 'safe'].includes(ev.effect)) SFX.playGood();
-            else if (badEffects.has(ev.effect) || ['jail', 'bomb', 'rob'].includes(ev.effect)) SFX.playBad();
-            else SFX.playCard();
+            SFX.playCard();
             setTimeout(() => flipper.classList.add('is-flipped'), ev.kind === 'tile' ? 180 : 480);
           }
         }, 700);
@@ -3489,6 +2889,80 @@
       if (!currentRoom) return;
       await executeMove(currentRoom.currentTurnIndex, delta, true);
     };
+
+    /* ============================================================
+       外部 .glb 角色模型設定（沒設定或載入失敗 → 自動使用內建 3D 棋子）
+       把 .glb 放進與 index.html 同層的 models/ 資料夾，再取消註解對應那行。
+       height: 模型身高（棋盤單位，1.75 左右最合適）  yOffset: 上下微調
+       rotationY: 正面朝向微調（弧度，Math.PI = 轉 180°）
+       animate: false 可關閉模型內建動畫
+       注意：必須用網址開啟（Netlify / GitHub Pages / 本機 http.server），
+             直接雙擊 index.html（file://）瀏覽器會擋住讀取，會自動使用內建棋子。
+       ============================================================ */
+    const CHARACTER_GLB_MODELS = {
+      '🎅': { url: './models/santa.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      '🤶': { url: './models/mrs_santa.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      // '🦌': { url: './models/reindeer.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      // '⛄': { url: './models/snowman.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+      // '🐧': { url: './models/penguin.glb', height: 1.75, yOffset: 0, rotationY: 0 },
+    };
+    const glbLoader = (window.THREE && THREE.GLTFLoader && location.protocol !== 'file:') ? new THREE.GLTFLoader() : null;
+    if (glbLoader && THREE.DRACOLoader) {
+      const draco = new THREE.DRACOLoader();
+      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+      glbLoader.setDRACOLoader(draco);
+    }
+    const glbCache = new Map();
+
+    function loadGLBTemplate(url) {
+      if (!glbLoader) return Promise.resolve(null);
+      if (!glbCache.has(url)) {
+        glbCache.set(url, new Promise(resolve => {
+          glbLoader.load(url, gltf => {
+            // 棋盤渲染為線性輸出：把 glTF 的 sRGB 貼圖／顏色轉成與棋盤其他材質一致（每個材質只轉一次）
+            const done = new Set();
+            gltf.scene.traverse(o => {
+              if (!o.isMesh) return;
+              (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+                if (!m || done.has(m)) return;
+                done.add(m);
+                if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.needsUpdate = true; }
+                if (m.emissiveMap) { m.emissiveMap.encoding = THREE.LinearEncoding; m.emissiveMap.needsUpdate = true; }
+                if (m.color && m.color.convertLinearToSRGB) m.color.convertLinearToSRGB();
+                if (m.emissive && m.emissive.convertLinearToSRGB) m.emissive.convertLinearToSRGB();
+                m.needsUpdate = true;
+              });
+            });
+            resolve(gltf);
+          }, undefined, err => { console.warn('[GLB] 無法載入 ' + url + '，改用內建棋子', err); resolve(null); });
+        }));
+      }
+      return glbCache.get(url);
+    }
+
+    function instantiateGLB(gltf, cfg) {
+      // SkeletonUtils.clone 才能正確複製有骨架的角色（一般 clone 會讓多個玩家共用同一副骨架）
+      const clone = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+      clone.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      clone.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(clone).getSize(new THREE.Vector3());
+      const h = size.y || Math.max(size.x, size.z) || 1;   // 以「身高」為準縮放，T-pose 或四足角色也不會被縮太小
+      clone.scale.setScalar((cfg.height || 1.75) / h);
+      clone.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clone), c = box.getCenter(new THREE.Vector3());
+      clone.position.set(-c.x, -box.min.y + (cfg.yOffset || 0), -c.z);
+      const wrapper = new THREE.Group();
+      wrapper.rotation.y = cfg.rotationY || 0;
+      wrapper.add(clone);
+      let mixer = null, actions = {}, curAction = null;
+      if (cfg.animate !== false && gltf.animations && gltf.animations.length) {
+        mixer = new THREE.AnimationMixer(clone);
+        const pick = re => { const cl = gltf.animations.find(a => re.test(a.name)); return cl ? mixer.clipAction(cl) : null; };
+        actions = { walk: pick(/walk|run/i), idle: pick(/idle|stand|breath/i) };
+        if (actions.idle) { actions.idle.play(); curAction = actions.idle; }
+      }
+      return { wrapper, mixer, actions, curAction };
+    }
 
     function rankOf(players) {
       return players.map((p, i) => ({ p, i, score: p.laps * 20 + p.position }))
@@ -3584,7 +3058,7 @@
       if (!currentRoom || !editingGiftUid) return;
       const label = document.getElementById('input-gift-label').value.trim() || '神秘禮物';
       const players = currentRoom.players.map(p =>
-        p.uid === editingGiftUid ? { ...p, gift: { ...(p.gift || {}), opened: editingGiftOpened, label } } : p
+        p.uid === editingGiftUid ? { ...p, gift: { opened: editingGiftOpened, label } } : p
       );
       const target = players.find(p => p.uid === editingGiftUid);
       await syncUpdateRoom({
@@ -3599,75 +3073,6 @@
       closeModal('modal-edit-gift');
       SFX.playHop();
       showToast('禮物狀態已全場同步！', 'success');
-    };
-
-    // 物歸原主：抽到自己帶來的禮物，可選擇額外抽一張機會卡。
-    window.drawChanceForReturn = async () => {
-      if (!currentRoom || currentRoom.turnPhase !== 'showing_card') return;
-      const ev = currentRoom.activeEvent;
-      if (!ev || ev.effect !== 'return_to_owner') return;
-      if (ev.actorUid !== currentUser.uid && !isHost()) return;
-      if (ev.shieldResolved) return showToast('這個事件已被免死金牌擋下！', 'error');
-      const actor = currentRoom.players.find(p => p.uid === ev.actorUid);
-      const originUid = actor?.gift?.originalOwnerUid || actor?.gift?.ownerUid || null;
-      if (originUid !== ev.actorUid) return showToast('目前拿到的不是自己帶來的禮物，請與原主人互換！', 'error');
-
-      const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
-      const players = currentRoom.players.map(p => ({ ...p, stats: { ...(p.stats || {}) }, gift: { ...(p.gift || {}) } }));
-      const player = players.find(p => p.uid === ev.actorUid);
-      if (!player) return;
-      player.stats.cardsDrawn = (player.stats.cardsDrawn || 0) + 1;
-      if (card.effect === 'add_shield') player.shields = (player.shields || 0) + 1;
-      else if (card.effect === 'clear_shield') player.shields = 0;
-      else if (card.effect === 'skip_turn') player.skipTurns = (player.skipTurns || 0) + 1;
-
-      const newEvent = {
-        kind: 'chance', icon: card.icon, title: card.title, desc: card.desc,
-        effect: card.effect, actorUid: player.uid, actorName: player.name,
-        timestamp: Date.now(), fromReturnToOwner: true
-      };
-      const logs = [
-        { id: crypto.randomUUID(), text: `🏠 ${player.avatar} ${player.name} 抽到自己帶來的禮物，選擇再抽一張機會卡！`, time: getTimeStr(), type: 'card' },
-        { id: crypto.randomUUID(), text: `❓ 額外機會卡：${player.name} 抽到【${card.title}】！`, time: getTimeStr(), type: 'card' },
-        ...(currentRoom.logs || [])
-      ].slice(0, 35);
-      await syncUpdateRoom({ players, activeEvent: newEvent, extraRollPending: card.effect === 'extra_roll', logs });
-      SFX.playGood();
-      showToast(`額外抽卡：${card.title}`, 'success');
-    };
-
-    // 若不是自己的禮物，強制與這份禮物紀錄的原主人互換。
-    window.returnGiftToOwner = async () => {
-      if (!currentRoom || currentRoom.turnPhase !== 'showing_card') return;
-      const ev = currentRoom.activeEvent;
-      if (!ev || ev.effect !== 'return_to_owner') return;
-      if (ev.actorUid !== currentUser.uid && !isHost()) return;
-      if (ev.shieldResolved) return showToast('這次交換已被免死金牌擋下！', 'error');
-
-      const players = currentRoom.players.map(p => ({ ...p, stats: { ...(p.stats || {}) }, gift: { ...(p.gift || {}) } }));
-      const holder = players.find(p => p.uid === ev.actorUid);
-      const originUid = holder?.gift?.originalOwnerUid || holder?.gift?.ownerUid || null;
-      const origin = players.find(p => p.uid === originUid);
-      if (!holder || !origin) return showToast('找不到禮物原主人，請由關主確認禮物紀錄。', 'error');
-      if (holder.uid === origin.uid) return showToast('這份就是你自己帶來的禮物，可以改選再抽機會卡！', 'info');
-
-      const holderGift = holder.gift;
-      holder.gift = origin.gift;
-      origin.gift = holderGift;
-      holder.stats.swaps = (holder.stats.swaps || 0) + 1;
-      origin.stats.swaps = (origin.stats.swaps || 0) + 1;
-      await syncUpdateRoom({
-        players,
-        giftFlight: { timestamp: Date.now(), pairs: [[holder.uid, origin.uid], [origin.uid, holder.uid]] },
-        logs: [{
-          id: crypto.randomUUID(),
-          text: `🏠 物歸原主！${holder.avatar} ${holder.name} 與禮物原主人 ${origin.avatar} ${origin.name} 強制互換禮物！`,
-          time: getTimeStr(), type: 'swap'
-        }, ...(currentRoom.logs || [])].slice(0, 35)
-      });
-      SFX.playSwap();
-      showToast(`已與禮物原主人 ${origin.name} 交換！`, 'success');
-      await completeTurn();
     };
 
     window.openSwapModal = () => {
@@ -3685,10 +3090,6 @@
 
     window.executeSwapGifts = async () => {
       if (!currentRoom) return;
-      if (currentRoom.activeEvent?.shieldResolved) {
-        closeModal('modal-swap-gifts');
-        return showToast('🛡️ 這次交換已被免死金牌擋下！', 'error');
-      }
       const uidA = document.getElementById('swap-select-a').value;
       const uidB = document.getElementById('swap-select-b').value;
       if (uidA === uidB) return showToast('請選擇兩位不同的玩家！', 'error');
@@ -3706,7 +3107,6 @@
 
       await syncUpdateRoom({
         players,
-        giftFlight: { timestamp: Date.now(), pairs: [[uidA, uidB], [uidB, uidA]] },
         logs: [{
           id: crypto.randomUUID(),
           text: `🤝 ${pA.avatar} ${pA.name} 與 ${pB.avatar} ${pB.name} 互換了禮物！`,
@@ -3736,13 +3136,8 @@
         players[i].stats.swaps += 1;
       }
 
-      const transferPairs = players.map((p, i) => {
-        const srcIdx = dir === 'left' ? (i - 1 + n) % n : (i + 1) % n;
-        return [players[srcIdx].uid, p.uid];
-      });
       await syncUpdateRoom({
         players,
-        giftFlight: { timestamp: Date.now(), pairs: transferPairs },
         logs: [{
           id: crypto.randomUUID(),
           text: dir === 'left' ? '⬅️ 全員左傳！所有人的數位禮物紀錄已同步往左移動！' : '➡️ 全員右傳！所有人的數位禮物紀錄已同步往右移動！',
@@ -3827,23 +3222,6 @@
       if (currentRoom.settings.noShieldFinalMinute) {
         return showToast('🔥 加速模式啟動中！禁止使用免死金牌！', 'error');
       }
-      if (currentRoom.turnPhase !== 'showing_card' || !currentRoom.activeEvent) {
-        return showToast('免死金牌只能在事件處理時使用！', 'error');
-      }
-      if (currentRoom.activeEvent.effect === 'return_to_owner') {
-        const eventActor = currentRoom.players.find(p => p.uid === currentRoom.activeEvent.actorUid);
-        const originUid = eventActor?.gift?.originalOwnerUid || eventActor?.gift?.ownerUid || null;
-        if (originUid && originUid === currentRoom.activeEvent.actorUid) {
-          return showToast('這份是你自己帶來的禮物，可以選擇再抽機會卡，不需要使用免死金牌！', 'info');
-        }
-      }
-      const shieldableEffects = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'return_to_owner', 'peek', 'swap_last', 'swap_shield_most'];
-      if (!shieldableEffects.includes(currentRoom.activeEvent.effect)) {
-        return showToast('這個事件不涉及強制交換，免死金牌暫時用不上喔！', 'error');
-      }
-      if (currentRoom.activeEvent.shieldResolved) {
-        return showToast('這個事件已經被擋下了！', 'info');
-      }
       const myPlayer = getMyPlayer();
       if (!myPlayer || myPlayer.shields <= 0) {
         return showToast('你目前沒有免死金牌喔！（經過起點或抽機會卡可獲得）', 'error');
@@ -3862,12 +3240,6 @@
 
       await syncUpdateRoom({
         players,
-        activeEvent: {
-          ...currentRoom.activeEvent,
-          shieldResolved: true,
-          shieldResolvedBy: myPlayer.uid,
-          shieldResolvedName: myPlayer.name
-        },
         shieldBroadcast: { name: `${myPlayer.avatar} ${myPlayer.name}`, timestamp: Date.now() },
         logs: [{
           id: crypto.randomUUID(),
@@ -3888,7 +3260,7 @@
       lastShieldBroadcastTs = sb.timestamp;
       SFX.playShield();
       const overlay = document.getElementById('shield-broadcast');
-      document.getElementById('shield-broadcast-text').textContent = `${sb.name} 亮出金牌，成功擋下事件！`;
+      document.getElementById('shield-broadcast-text').textContent = `${sb.name} 亮出了金色免死金牌！`;
       overlay.classList.remove('hidden');
       setTimeout(() => overlay.classList.add('hidden'), 2600);
     }
@@ -4012,7 +3384,7 @@
         laps: 0,
         shields: 0,
         skipTurns: 0,
-        gift: { opened: false, label: `神秘未拆禮物 #${i + 1}`, originalOwnerUid: p.uid },
+        gift: { opened: false, label: `神秘未拆禮物 #${i + 1}` },
         stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
       }));
       await syncUpdateRoom({
@@ -4050,19 +3422,7 @@
     window.toggleSound = () => {
       SFX.muted = !SFX.muted;
       document.getElementById('sound-toggle-btn').textContent = SFX.muted ? '🔇' : '🔊';
-      showToast(SFX.muted ? '遊戲音效已靜音' : '遊戲音效已開啟', 'info');
-    };
-
-    window.toggleMusic = () => {
-      if (SFX.musicEnabled) {
-        SFX.stopMusic();
-        document.getElementById('music-toggle-btn').textContent = '🎵';
-        showToast('聖誕八音盒 BGM 已關閉', 'info');
-      } else {
-        SFX.startMusic();
-        document.getElementById('music-toggle-btn').textContent = '🎶';
-        showToast('聖誕八音盒 BGM 已開啟', 'success');
-      }
+      showToast(SFX.muted ? '已靜音' : '音效已開啟', 'info');
     };
 
     window.copyRoomCode = async () => {
@@ -4137,11 +3497,6 @@
       currentRoom = null;
       currentRoomCode = null;
       lastRollSeen = null;
-      lastTurnBannerKey = '';
-      lastShieldCounts = {};
-      lastGiftFlightTs = 0;
-      cameraPresetInitialized = false;
-      SFX.setFinalMinute(false);
       stopTimerLoop();
       stopConfetti();
       document.getElementById('header-room-btn').classList.add('hidden');
@@ -4233,7 +3588,6 @@
 
     window.addEventListener('load', () => {
       renderAvatarPicker();
-      initLobbyCharacterShowcase();
       checkInviteUrlParam();
       initFirebase();
     });
