@@ -111,6 +111,9 @@
 
     .card-face-back {
       transform: rotateY(180deg);
+      position: relative;      /* 背面撐開卡片高度，內容變多（倒數條、多顆按鈕）時不會溢出卡片 */
+      inset: auto;
+      min-height: 320px;
     }
 
     /* Shield Block Overlay Animation */
@@ -209,6 +212,43 @@
       <h3 class="text-2xl font-black text-amber-300 tracking-wide">入監服刑！</h3>
       <p id="jail-flash-text" class="text-white font-bold mt-1 text-base"></p>
       <p class="text-slate-300 text-xs mt-1">下一回合無法擲骰，乖乖在裡面看戲吧～</p>
+    </div>
+  </div>
+
+  <div id="gift-reveal-overlay" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onclick="hideGiftReveal()">
+    <div class="animate-shield-pop bg-gradient-to-br from-rose-400 via-red-500 to-amber-400 p-1.5 rounded-3xl shadow-2xl max-w-sm w-full">
+      <div class="bg-white text-center rounded-[1.3rem] p-6">
+        <div class="text-6xl mb-1">🎁✨</div>
+        <div id="gift-reveal-who" class="text-sm font-black text-red-700"></div>
+        <div class="text-xs font-bold text-gray-500 mt-2">禮物是</div>
+        <div id="gift-reveal-name" class="text-3xl font-black text-gray-900 mt-1 break-words"></div>
+        <div id="gift-reveal-owner" class="text-sm font-black text-emerald-700 mt-3"></div>
+        <div class="text-[11px] text-gray-400 mt-3">點一下關閉</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-peek-private" class="hidden fixed inset-0 z-[115] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModal('modal-peek-private')">
+    <div class="table-card rounded-3xl max-w-sm w-full p-6 text-center" onclick="event.stopPropagation()">
+      <div class="text-5xl mb-1">👀</div>
+      <div class="text-xs font-black text-teal-700">只有你看得到（請勿說出來）</div>
+      <div id="peek-private-who" class="text-sm font-bold text-gray-600 mt-2"></div>
+      <div id="peek-private-name" class="text-3xl font-black text-gray-900 mt-1 break-words"></div>
+      <button onclick="closeModal('modal-peek-private')" class="mt-5 w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm">看完了</button>
+    </div>
+  </div>
+
+  <div id="modal-gift-register" class="hidden fixed inset-0 z-[100] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModal('modal-gift-register')">
+    <div class="table-card rounded-3xl max-w-sm w-full p-6" onclick="event.stopPropagation()">
+      <h3 class="text-lg font-black text-gray-900 mb-1">🎁 登記禮物</h3>
+      <p id="gift-register-target" class="text-xs font-bold text-gray-500 mb-3"></p>
+      <input id="input-proxy-gift-name" type="text" maxlength="20" placeholder="禮物名稱"
+        class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 font-bold text-sm outline-none focus:border-emerald-600"
+        onkeydown="if(event.key==='Enter')saveProxyGift()" />
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button onclick="closeModal('modal-gift-register')" class="py-2.5 rounded-xl bg-gray-200 text-gray-700 font-black text-sm">取消</button>
+        <button onclick="saveProxyGift()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm">登記</button>
+      </div>
     </div>
   </div>
 
@@ -385,9 +425,24 @@
 
           <div id="lobby-player-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto custom-scroll pr-1"></div>
 
+          <div id="gift-register-box" class="mt-4 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300">
+            <div class="flex items-center justify-between mb-1">
+              <div class="font-black text-emerald-900 text-sm">🎁 登記我買的禮物</div>
+              <div id="gift-register-progress" class="text-[11px] font-black text-emerald-700"></div>
+            </div>
+            <p class="text-xs text-emerald-900/80 mb-2 leading-relaxed">寫下你帶來的禮物是什麼（拆開前不會公開）。登記後會得到一個<b>貼紙編號</b>，請貼在實體禮物上放到桌上；開局後系統會告訴你要拿哪個編號。</p>
+            <div class="flex gap-2">
+              <input id="input-my-gift-name" type="text" maxlength="20" placeholder="例如：暖手寶、馬克杯..."
+                class="flex-1 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-gray-800 font-bold text-sm outline-none focus:border-emerald-600"
+                onkeydown="if(event.key==='Enter')registerMyGift()" />
+              <button type="button" onclick="registerMyGift()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shrink-0 transition active:scale-95">登記</button>
+            </div>
+            <div id="my-gift-no-hint" class="mt-2 text-sm font-black text-emerald-900"></div>
+          </div>
+
           <div class="mt-5 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-950">
             <p class="font-bold mb-1">🎁 遊戲開局小提醒：</p>
-            <p class="text-red-900/80">請現場所有玩家先盲抽一份「未拆封」的實體禮物拿在手上，等關主按下開始遊戲，3D 大富翁大亂鬥就正式啟動！</p>
+            <p class="text-red-900/80">請每位玩家登記自己買的禮物、貼上編號貼紙後放到桌上。關主按下開始後，系統會隨機分配（保證不會拿到自己的），再依畫面指示拿取對應編號的禮物！</p>
           </div>
         </div>
 
@@ -822,14 +877,14 @@
 
     const CHANCE_CARDS = [
       { id: 'c1', icon: '🎲', title: '連莊好手氣！', desc: '系統自動給予你【再擲一次骰子】的權利！繼續衝刺吧！', effect: 'extra_roll' },
-      { id: 'c2', icon: '🎁', title: '強制開箱令', desc: '指定場上任意一位玩家，逼他現在立刻拆開手上的禮物給大家看！', effect: 'manual' },
+      { id: 'c2', icon: '🎁', title: '強制開箱令', desc: '指定場上任意一位玩家，逼他現在立刻拆開手上的禮物給大家看！', effect: 'force_open' },
       { id: 'c3', icon: '🕵️', title: '盲盒偵探 10 秒', desc: '你可以偷摸、搖晃場上所有未拆禮物 10 秒鐘，並挑選一份跟你交換！', effect: 'swap_prompt' },
       { id: 'c4', icon: '🛡️', title: '天降免死金牌', desc: '恭喜獲得【🛡️ 免死金牌】+1！關鍵時刻可以擋下一次搶劫或強制交換！', effect: 'add_shield' },
       { id: 'c5', icon: '✌️', title: '隔山觀虎鬥', desc: '指定場上另外兩人猜拳，輸家必須把禮物跟贏家強制互換！', effect: 'swap_prompt' },
       { id: 'c6', icon: '↔️', title: '左右逢源', desc: '你可以直接跟順序在你「左邊」或「右邊」任選一位玩家互換禮物！', effect: 'swap_prompt' },
-      { id: 'c7', icon: '👀', title: 'X 光透視眼', desc: '偷看場上任意一位玩家的未拆禮物，看完後由你決定要不要跟他換！', effect: 'swap_prompt' },
+      { id: 'c7', icon: '👀', title: 'X 光透視眼', desc: '偷看場上任意一位玩家的未拆禮物，看完後由你決定要不要跟他換！', effect: 'peek_one' },
       { id: 'c8', icon: '🚀', title: '順風加速車', desc: '系統自動幫你往前衝刺 2 步，並立即執行落點格子的指令！', effect: 'move_forward_2' },
-      { id: 'c9', icon: '👑', title: '皇室特權', desc: '若你的禮物還沒拆，可立刻拆開它，並擁有一次跟任意一人互換的權利！', effect: 'swap_prompt' },
+      { id: 'c9', icon: '👑', title: '皇室特權', desc: '若你的禮物還沒拆，可立刻拆開它，並擁有一次跟任意一人互換的權利！', effect: 'royal' },
       { id: 'c10', icon: '🧲', title: '禮物磁鐵', desc: '你可以跟全場「免死金牌最多」的人互換禮物（除非對方用金牌擋下）！', effect: 'swap_shield_most' }
     ];
 
@@ -838,7 +893,7 @@
       { id: 'f2', icon: '🪑', title: '座位大搬風', desc: '全員起立逆時針換座位，但【禮物留在原地】！（等同全員禮物往左傳一位）', effect: 'shift_left' },
       { id: 'f3', icon: '🎤', title: '才藝換好禮', desc: '現場獻唱一段副歌（或喝一杯／做 5 下深蹲），完成可指定換禮物；不做就跟左邊的人換！', effect: 'swap_prompt' },
       { id: 'f4', icon: '🍀', title: '手氣轉移', desc: '把你的禮物交給全場「你覺得今天最倒楣的人」，與他強制互換！', effect: 'swap_prompt' },
-      { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'swap_prompt' },
+      { id: 'f5', icon: '🏠', title: '物歸原主', desc: '若你手上剛好拿到【自己買的禮物】，可再抽機會卡；否則必須跟這份禮物的原主人互換！', effect: 'return_owner' },
       { id: 'f6', icon: '🐢', title: '劫富濟貧', desc: '強制跟目前排名「最後一名」的玩家互換禮物！（若你就是最後一名則跟第一名換）', effect: 'swap_last' },
       { id: 'f7', icon: '🎁', title: '開箱大洗牌', desc: '場上所有「已經拆開禮物」的人，必須互相交換彼此的禮物！', effect: 'shuffle_opened' },
       { id: 'f8', icon: '💥', title: '護盾碎裂', desc: '糟糕！你的【🛡️ 免死金牌】全部歸零！（如果原本就沒有則安全無事）', effect: 'clear_shield' },
@@ -2052,6 +2107,8 @@
     let timerInterval = null;
     let lastEventTimestamp = 0;
     let lastShieldBroadcastTs = 0;
+    let lastGiftRevealId = null, lastGiftPeekId = null, giftRevealTimer = null;
+    let startWarned = false, proxyGiftUid = null, peekState = { ts: 0, n: 0 };
     let editingGiftUid = null;
     let editingGiftOpened = false;
     let isRollingLocal = false;
@@ -2744,6 +2801,7 @@
         startTimerLoop();
         checkActiveEventModal();
         checkShieldBroadcast();
+        checkGiftBroadcast();
       } else if (currentRoom.status === 'finished') {
         stopTimerLoop();
         closeModal('modal-card-overlay');
@@ -2786,14 +2844,31 @@
                 ${p.uid === currentRoom.hostUid ? '<span class="text-[10px] bg-amber-400 text-red-950 px-1.5 py-0.5 rounded-md">關主</span>' : ''}
                 ${p.isProxy ? '<span class="text-[10px] bg-gray-200 text-gray-700 px-1.5 py-0.5 rounded-md">代理</span>' : ''}
               </div>
-              <div class="text-[10px] text-gray-500 font-bold">順序 #${idx + 1}</div>
+              <div class="text-[10px] text-gray-500 font-bold">順序 #${idx + 1}
+                ${(() => {
+                  const r = (currentRoom.giftRegistry || {})[p.uid];
+                  const canSee = p.uid === currentUser.uid || (hostFlag && p.isProxy);
+                  return r ? `<span class="text-emerald-700">・🎁 已登記${canSee ? ' #' + r.no : ''}</span>` : '<span class="text-orange-600">・⚠️ 未登記禮物</span>';
+                })()}
+              </div>
             </div>
           </div>
-          ${hostFlag && p.uid !== currentRoom.hostUid ? `
-            <button onclick="removeLobbyPlayer('${p.uid}')" class="text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1">移除</button>
-          ` : ''}
+          <div class="flex items-center shrink-0">
+            ${hostFlag && p.isProxy ? `<button onclick="openProxyGiftModal('${p.uid}')" class="text-xs text-emerald-700 hover:text-emerald-900 font-bold px-2 py-1">登記禮物</button>` : ''}
+            ${hostFlag && p.uid !== currentRoom.hostUid ? `<button onclick="removeLobbyPlayer('${p.uid}')" class="text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1">移除</button>` : ''}
+          </div>
         </div>
       `).join('');
+
+      const reg = currentRoom.giftRegistry || {};
+      const regCount = currentRoom.players.filter(p => reg[p.uid]).length;
+      document.getElementById('gift-register-progress').textContent = `已登記 ${regCount} / ${currentRoom.players.length}`;
+      const myReg = reg[currentUser.uid];
+      const myInput = document.getElementById('input-my-gift-name');
+      if (myInput && document.activeElement !== myInput && myReg && myInput.value !== myReg.name) myInput.value = myReg.name;
+      document.getElementById('my-gift-no-hint').innerHTML = myReg
+        ? `✅ 已登記「${escapeHtml(myReg.name)}」，請在實體禮物貼上編號 <span class="inline-block bg-red-600 text-white px-2 py-0.5 rounded-lg text-base">#${myReg.no}</span>`
+        : '';
 
       const s = currentRoom.settings;
       ['timer', 'laps', 'rounds'].forEach(m => {
@@ -2849,6 +2924,43 @@
       SFX.playHop();
     };
 
+    async function registerGiftFor(uid, rawName) {
+      const name = (rawName || '').trim().slice(0, 20);
+      if (!name) return showToast('請先輸入禮物名稱！', 'error');
+      const reg = currentRoom.giftRegistry || {};
+      let no = reg[uid] && reg[uid].no;
+      if (!no) {
+        const used = new Set(Object.values(reg).map(r => r.no));
+        const free = [];
+        for (let i = 11; i <= 99; i++) if (!used.has(i)) free.push(i);
+        no = free.length ? free[Math.floor(Math.random() * free.length)] : 100 + Object.keys(reg).length;
+      }
+      await syncUpdateRoom({ ['giftRegistry.' + uid]: { name, no } });
+      SFX.playHop();
+      showToast(`已登記「${name}」，貼紙編號 #${no}`, 'success');
+    }
+
+    window.registerMyGift = async () => {
+      if (!currentRoom || !currentUser) return;
+      await registerGiftFor(currentUser.uid, document.getElementById('input-my-gift-name').value);
+    };
+
+    window.openProxyGiftModal = (uid) => {
+      const p = currentRoom.players.find(x => x.uid === uid);
+      if (!p || !isHost()) return;
+      proxyGiftUid = uid;
+      const r = (currentRoom.giftRegistry || {})[uid];
+      document.getElementById('gift-register-target').textContent = `替 ${p.avatar} ${p.name} 登記他買的禮物`;
+      document.getElementById('input-proxy-gift-name').value = r ? r.name : '';
+      document.getElementById('modal-gift-register').classList.remove('hidden');
+    };
+
+    window.saveProxyGift = async () => {
+      if (!proxyGiftUid) return;
+      await registerGiftFor(proxyGiftUid, document.getElementById('input-proxy-gift-name').value);
+      closeModal('modal-gift-register');
+    };
+
     window.removeLobbyPlayer = async (uid) => {
       if (!isHost() || !currentRoom) return;
       await syncUpdateRoom({
@@ -2861,12 +2973,48 @@
       if (currentRoom.players.length < 2) {
         return showToast('至少需要 2 位玩家才能開始！（關主可點「新增現場代理玩家」測試）', 'error');
       }
+      const reg0 = currentRoom.giftRegistry || {};
+      const missing = currentRoom.players.filter(p => !reg0[p.uid]);
+      if (missing.length && !startWarned) {
+        startWarned = true;
+        return showToast(`還有 ${missing.length} 位沒登記禮物：${missing.map(p => p.name).join('、')}。再按一次「開始遊戲」就會直接開局（未登記者拆開時只顯示編號）`, 'error');
+      }
+      startWarned = false;
+
+      // 禮物編號與錯排分配：每位玩家拿到的一定不是自己買的（Sattolo 單一循環）
+      const used = new Set();
+      const ents = currentRoom.players.map(p => {
+        const r = reg0[p.uid];
+        return { uid: p.uid, name: r ? r.name : '', no: r ? r.no : null };
+      });
+      ents.forEach(e => { if (e.no && used.has(e.no)) e.no = null; if (e.no) used.add(e.no); });
+      ents.forEach(e => {
+        if (e.no) return;
+        const free = []; for (let i = 11; i <= 99; i++) if (!used.has(i)) free.push(i);
+        e.no = free[Math.floor(Math.random() * free.length)]; used.add(e.no);
+      });
+      const perm = ents.map((_, i) => i);
+      for (let i = perm.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * i);
+        [perm[i], perm[j]] = [perm[j], perm[i]];
+      }
+      const newPlayers = currentRoom.players.map((p, i) => {
+        const g = ents[perm[i]];
+        return { ...p, gift: { opened: false, label: `神秘禮物 #${g.no}`, no: g.no, ownerUid: g.uid, name: g.name } };
+      });
+      const newReg = {};
+      ents.forEach(e => { newReg[e.uid] = { name: e.name, no: e.no }; });
+
       const now = Date.now();
       const s = currentRoom.settings;
       const timerEndAt = s.endMode === 'timer' ? now + s.timerMinutes * 60 * 1000 : null;
 
       await syncUpdateRoom({
         status: 'playing',
+        players: newPlayers,
+        giftRegistry: newReg,
+        giftReveal: null,
+        giftPeek: null,
         gameStartedAt: now,
         timerEndAt,
         currentTurnIndex: 0,
@@ -3271,8 +3419,8 @@
        EVENT CARD COUNTDOWN (事件卡倒數：沒按就自動換下一位)
        ============================================================ */
     let evCd = null;
-    const EV_AUTO_EFFECT = ['shift_left', 'shift_right', 'shuffle', 'shuffle_opened', 'swap_last', 'swap_shield_most', 'move_back_3', 'move_forward_2'];
-    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', ...EV_AUTO_EFFECT];
+    const EV_AUTO_EFFECT = ['open', 'open_or_other', 'return_owner', 'shift_left', 'shift_right', 'shuffle', 'shuffle_opened', 'swap_last', 'swap_shield_most', 'move_back_3', 'move_forward_2'];
+    const EV_INTERACTIVE = ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'force_open', 'royal', ...EV_AUTO_EFFECT];
 
     function stopEventCountdown() {
       if (evCd && evCd.timer) clearInterval(evCd.timer);
@@ -3302,13 +3450,23 @@
         const t = forcedSwapTarget(ev);
         if (t) return forcedSwap(ev.actorUid, t.uid);
       }
+      const actor = currentRoom.players.find(p => p.uid === ev.actorUid);
+      if (e === 'open' || e === 'open_or_other') {
+        if (actor && !actor.gift.opened) return revealGift(actor.uid, 'open', true);
+        return completeTurn();
+      }
+      if (e === 'return_owner' && actor) {
+        const oid = actor.gift.ownerUid;
+        if (oid && oid === actor.uid) return drawBonusChance();
+        if (oid && currentRoom.players.some(p => p.uid === oid)) return forcedSwap(actor.uid, oid);
+      }
       return completeTurn();
     }
 
     function startEventCountdown(ev) {
       if (evCd && evCd.ts === ev.timestamp) return;
       stopEventCountdown();
-      const dur = EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
+      const dur = ev.effect === 'open' ? 15 : EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
       const now = performance.now();
       evCd = { ts: ev.timestamp, dur, deadline: now + dur * 1000, lastTick: now, lastSec: dur + 1, fired: false, timer: null };
       document.getElementById('card-countdown').classList.remove('hidden');
@@ -3380,7 +3538,10 @@
 
       let buttonsHtml = '';
       if (canControl) {
-        if (ev.effect === 'shift_left') {
+        const giftHtml = giftActionHtml(ev);
+        if (giftHtml) {
+          buttonsHtml += giftHtml;
+        } else if (ev.effect === 'shift_left') {
           buttonsHtml += `<button onclick="shiftAllGifts('left', true)" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow">⬅️ 一鍵同步全員左傳並結束回合</button>`;
         } else if (ev.effect === 'shift_right') {
           buttonsHtml += `<button onclick="shiftAllGifts('right', true)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">➡️ 一鍵同步全員右傳並結束回合</button>`;
@@ -3432,6 +3593,150 @@
         startEventCountdown(ev);
       }
     }
+
+    /* ============================================================
+       禮物登記：拆禮物 / 偷看 / 物歸原主
+       ============================================================ */
+    function giftActionHtml(ev) {
+      const e = ev.effect;
+      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner'].includes(e)) return '';
+      const players = currentRoom.players;
+      const actor = players.find(p => p.uid === ev.actorUid);
+      if (!actor) return '';
+      const btn = (cls, onclick, label) => `<button onclick="${onclick}" class="w-full py-2.5 rounded-xl ${cls} text-white font-black text-sm shadow">${label}</button>`;
+      const swapBtn = btn('bg-amber-500 hover:bg-amber-600', 'openSwapModal()', '🤝 開啟兩人互換禮物工具');
+      const note = t => `<div class="text-xs font-bold text-gray-600 bg-white rounded-xl p-2 border border-amber-200">${t}</div>`;
+      const grid = (fn, list, cls) => `<div class="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto custom-scroll pr-0.5">${list.map(t =>
+        `<button onclick="${fn}('${t.uid}')" class="py-2 px-1 rounded-xl ${cls} text-white font-black text-xs shadow truncate">${t.avatar} ${escapeHtml(t.name)}</button>`).join('')}</div>`;
+      const openOwn = btn('bg-red-600 hover:bg-red-700', `revealGift('${actor.uid}','open',true)`, '🎁 拆開我的禮物（全場同步展示）');
+      const unopenedOthers = players.filter(p => p.uid !== actor.uid && !p.gift.opened);
+
+      if (e === 'open') return actor.gift.opened ? note('你手上的禮物已經拆開了～') : openOwn;
+      if (e === 'open_or_other') {
+        if (!actor.gift.opened) return openOwn;
+        return unopenedOthers.length
+          ? note('你已經拆過了！指定一位玩家立刻拆開他的禮物：') + grid("revealGiftForce", unopenedOthers, 'bg-rose-600 hover:bg-rose-700')
+          : note('全場的禮物都已經拆開囉！');
+      }
+      if (e === 'force_open') {
+        return unopenedOthers.length
+          ? note('指定一位玩家，逼他立刻拆開禮物：') + grid("revealGiftForce", unopenedOthers, 'bg-rose-600 hover:bg-rose-700')
+          : note('全場的禮物都已經拆開囉！');
+      }
+      if (e === 'peek' || e === 'peek_one') {
+        const max = e === 'peek' ? 2 : 1;
+        if (peekState.ts !== ev.timestamp) peekState = { ts: ev.timestamp, n: 0 };
+        const left = max - peekState.n;
+        const cand = players.filter(p => !p.gift.opened);
+        let h = left > 0
+          ? note(`👀 還可以偷看 ${left} 份未拆禮物（只有你看得到，偷看會公告給大家）：`) + (cand.length ? grid('peekGift', cand, 'bg-teal-600 hover:bg-teal-700') : '')
+          : note('偷看次數用完了，決定要不要換吧！');
+        return h + swapBtn;
+      }
+      if (e === 'royal') return (actor.gift.opened ? note('你的禮物已經拆開，可直接使用互換權利：') : openOwn.replace(/true\)/, 'false)')) + swapBtn;
+      if (e === 'return_owner') {
+        const g = actor.gift, owner = players.find(p => p.uid === g.ownerUid);
+        if (!g.ownerUid || !owner) return note('這份禮物沒有登記買家，請手動選擇原主人互換：') + swapBtn;
+        if (owner.uid === actor.uid) return note('🏠 太幸運了，這份就是你自己買的！') + btn('bg-purple-600 hover:bg-purple-700', 'drawBonusChance()', '🎴 再抽一張機會卡');
+        return note(`🏠 這份禮物是 ${owner.avatar} ${escapeHtml(owner.name)} 買的，必須物歸原主！`) + btn('bg-amber-500 hover:bg-amber-600', `forcedSwap('${actor.uid}','${owner.uid}')`, `🏠 與原主人互換：${owner.avatar} ${escapeHtml(owner.name)}`);
+      }
+      return '';
+    }
+
+    window.revealGiftForce = (uid) => revealGift(uid, 'force', true);
+
+    window.revealGift = async (uid, kind = 'open', thenComplete = true) => {
+      if (!currentRoom) return;
+      const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
+      const p = players.find(x => x.uid === uid);
+      if (!p) return;
+      if (p.gift.opened) { showToast('這份禮物已經拆開了！', 'error'); if (thenComplete) await completeTurn(); return; }
+      const ev = currentRoom.activeEvent;
+      const name = p.gift.name || p.gift.label;
+      const owner = players.find(x => x.uid === p.gift.ownerUid);
+      p.gift.opened = true;
+      p.gift.label = name;
+      const forcedBy = kind === 'force' && ev ? ev.actorName : null;
+      await syncUpdateRoom({
+        players,
+        giftReveal: {
+          id: Date.now() + '_' + currentUser.uid, uid: p.uid, who: `${p.avatar} ${p.name}`, name,
+          hasName: !!p.gift.name, ownerText: owner ? (owner.uid === p.uid ? '🏠 竟然拿到自己買的！' : `🛒 買家：${owner.avatar} ${owner.name}`) : '',
+          forcedBy
+        },
+        logs: [{
+          id: crypto.randomUUID(),
+          text: `🎁 ${p.avatar} ${p.name} ${forcedBy ? `被 ${forcedBy} 指定` : ''}拆開了禮物：【${name}】${owner ? `（買家：${owner.name}）` : ''}`,
+          time: getTimeStr(), type: 'info'
+        }, ...(currentRoom.logs || [])].slice(0, 35)
+      });
+      if (thenComplete) await completeTurn();
+    };
+
+    window.peekGift = async (uid) => {
+      if (!currentRoom) return;
+      const ev = currentRoom.activeEvent;
+      const t = currentRoom.players.find(p => p.uid === uid);
+      if (!t || !ev) return;
+      if (peekState.ts !== ev.timestamp) peekState = { ts: ev.timestamp, n: 0 };
+      peekState.n += 1;
+      document.getElementById('peek-private-who').textContent = `${t.avatar} ${t.name} 手上的禮物是`;
+      document.getElementById('peek-private-name').textContent = t.gift.name || `（未登記名稱，編號 #${t.gift.no || '?'}）`;
+      document.getElementById('modal-peek-private').classList.remove('hidden');
+      SFX.playCard();
+      await syncUpdateRoom({
+        giftPeek: { id: Date.now() + '_' + currentUser.uid, by: currentUser.uid, viewer: `${ev.actorName}`, target: `${t.avatar} ${t.name}` },
+        logs: [{
+          id: crypto.randomUUID(), text: `👀 ${ev.actorName} 偷看了 ${t.avatar} ${t.name} 的禮物！`, time: getTimeStr(), type: 'card'
+        }, ...(currentRoom.logs || [])].slice(0, 35)
+      });
+      checkActiveEventModal();
+    };
+
+    window.drawBonusChance = async () => {
+      if (!currentRoom || !currentRoom.activeEvent) return;
+      const ev = currentRoom.activeEvent;
+      const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
+      const actor = players.find(p => p.uid === ev.actorUid);
+      if (!actor) return;
+      const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
+      actor.stats.cardsDrawn += 1;
+      let extraRollPending = false;
+      if (card.effect === 'add_shield') actor.shields += 1;
+      else if (card.effect === 'extra_roll') extraRollPending = true;
+      await syncUpdateRoom({
+        players, extraRollPending,
+        activeEvent: { kind: 'chance', icon: card.icon, title: card.title, desc: card.desc, effect: card.effect, actorUid: actor.uid, actorName: actor.name, timestamp: Date.now() },
+        logs: [{
+          id: crypto.randomUUID(), text: `🏠 ${actor.name} 拿回自己買的禮物，額外抽到機會卡【${card.title}】！`, time: getTimeStr(), type: 'card'
+        }, ...(currentRoom.logs || [])].slice(0, 35)
+      });
+    };
+
+    function checkGiftBroadcast() {
+      const gr = currentRoom.giftReveal, gp = currentRoom.giftPeek;
+      if (lastGiftRevealId === null) lastGiftRevealId = gr ? gr.id : '';
+      else if (gr && gr.id !== lastGiftRevealId) {
+        lastGiftRevealId = gr.id;
+        document.getElementById('gift-reveal-who').textContent = gr.forcedBy ? `${gr.who} 被 ${gr.forcedBy} 指定拆開禮物！` : `${gr.who} 拆開了禮物！`;
+        document.getElementById('gift-reveal-name').textContent = gr.name;
+        document.getElementById('gift-reveal-owner').textContent = gr.ownerText || '';
+        document.getElementById('gift-reveal-overlay').classList.remove('hidden');
+        SFX.playCard();
+        clearTimeout(giftRevealTimer);
+        giftRevealTimer = setTimeout(hideGiftReveal, 7000);
+      }
+      if (lastGiftPeekId === null) lastGiftPeekId = gp ? gp.id : '';
+      else if (gp && gp.id !== lastGiftPeekId) {
+        lastGiftPeekId = gp.id;
+        if (gp.by !== currentUser.uid) showToast(`👀 ${gp.viewer} 偷看了 ${gp.target} 的禮物！`, 'info');
+      }
+    }
+
+    window.hideGiftReveal = () => {
+      clearTimeout(giftRevealTimer);
+      document.getElementById('gift-reveal-overlay').classList.add('hidden');
+    };
 
     window.triggerCardMove = async (delta) => {
       if (!currentRoom) return;
@@ -3615,10 +3920,16 @@
 
     window.saveGiftEdit = async () => {
       if (!currentRoom || !editingGiftUid) return;
-      const label = document.getElementById('input-gift-label').value.trim() || '神秘禮物';
-      const players = currentRoom.players.map(p =>
-        p.uid === editingGiftUid ? { ...p, gift: { opened: editingGiftOpened, label } } : p
-      );
+      let label = document.getElementById('input-gift-label').value.trim() || '神秘禮物';
+      const players = currentRoom.players.map(p => {
+        if (p.uid !== editingGiftUid) return p;
+        const g = p.gift || {};
+        if (g.name && g.no) {                       // 有登記的禮物：標籤自動跟著拆封狀態走
+          if (editingGiftOpened && label === `神秘禮物 #${g.no}`) label = g.name;
+          if (!editingGiftOpened && label === g.name) label = `神秘禮物 #${g.no}`;
+        }
+        return { ...p, gift: { ...g, opened: editingGiftOpened, label } };
+      });
       const target = players.find(p => p.uid === editingGiftUid);
       await syncUpdateRoom({
         players,
@@ -3678,7 +3989,7 @@
       showToast('兩人禮物紀錄已同步互換！', 'success');
       const ev = currentRoom.activeEvent;
       if (currentRoom.turnPhase === 'showing_card' && ev && (ev.actorUid === currentUser.uid || isHost()) &&
-          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
+          ['rob', 'size_swap', 'rps', 'swap_others', 'bomb', 'swap_prompt', 'peek', 'peek_one', 'royal', 'return_owner', 'swap_last', 'swap_shield_most'].includes(ev.effect)) {
         await completeTurn();
       }
     };
@@ -3929,7 +4240,8 @@
           </div>
           <div class="text-right shrink-0 ml-2">
             <div class="text-[10px] font-black ${p.gift.opened ? 'text-red-600' : 'text-slate-600'}">${p.gift.opened ? '🎁 已拆封' : '🔒 未拆封'}</div>
-            <div class="font-black text-sm text-emerald-800 max-w-[130px] truncate">${escapeHtml(p.gift.label)}</div>
+            <div class="font-black text-sm text-emerald-800 max-w-[130px] truncate">${escapeHtml(p.gift.name || p.gift.label)}</div>
+            ${(() => { const o = players.find(x => x.uid === p.gift.ownerUid); return o ? `<div class="text-[10px] font-bold text-gray-500">${o.uid === p.uid ? '🏠 拿回自己買的' : '🛒 ' + o.avatar + escapeHtml(o.name) + ' 買的'}</div>` : ''; })()}
           </div>
         </div>
       `).join('');
@@ -3948,6 +4260,9 @@
       }));
       await syncUpdateRoom({
         status: 'lobby',
+        giftRegistry: {},
+        giftReveal: null,
+        giftPeek: null,
         currentTurnIndex: 0,
         roundNumber: 1,
         turnPhase: 'waiting_roll',
@@ -4067,6 +4382,7 @@
       currentRoom = null;
       currentRoomCode = null;
       lastRollSeen = null;
+      lastGiftRevealId = null; lastGiftPeekId = null;
       stopTimerLoop();
       stopConfetti();
       document.getElementById('header-room-btn').classList.add('hidden');
