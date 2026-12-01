@@ -164,6 +164,11 @@
     body.invite-mode #view-landing { padding-bottom: 130px; }
     @keyframes shakeIt { 0%,100% { transform: rotate(0) translateX(0); } 20% { transform: rotate(-9deg) translateX(-4px); } 40% { transform: rotate(8deg) translateX(4px); } 60% { transform: rotate(-7deg) translateX(-3px); } 80% { transform: rotate(6deg) translateX(3px); } }
     .shake-anim { display: inline-block; animation: shakeIt .35s infinite; }
+    @keyframes rollPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    @keyframes vigPulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+    #roll-center.roll-urgent #roll-cd-wrap { animation: rollPulse .5s ease-in-out infinite; }
+    #roll-vignette { position: fixed; inset: 0; z-index: 29; pointer-events: none; display: none; box-shadow: inset 0 0 140px 40px rgba(220,38,38,.6); }
+    #roll-vignette.on { display: block; animation: vigPulse .5s ease-in-out infinite; }
     .scard { position: relative; cursor: pointer; border-radius: 1rem; padding: .75rem .4rem; text-align: center; background: repeating-linear-gradient(45deg,#fff7ed 0 10px,#ffedd5 10px 20px); border: 3px solid var(--pc,#dc2626); box-shadow: 0 4px 12px rgba(0,0,0,.15); transition: transform .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
     .scard:active { transform: scale(.97); }
     .scard.sc-sel { box-shadow: 0 0 0 4px #f59e0b, 0 8px 18px rgba(0,0,0,.28); transform: translateY(-3px); }
@@ -657,24 +662,42 @@
               <div id="center-event-desc" class="text-[10px] sm:text-xs text-emerald-100/90 line-clamp-2 leading-snug mt-0.5">拖曳可旋轉視角、滾輪或雙指縮放，點擊棋盤格子可查看規則。</div>
             </div>
 
-            <!-- Bottom-Right HUD: Turn Indicator + 3D Roll Trigger -->
+            <!-- Bottom-Right HUD: Turn Indicator -->
             <div class="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1.5">
               <div class="dark-glass px-3 py-1 rounded-full flex items-center gap-1.5 text-xs font-bold text-amber-100">
                 <span>輪到：</span>
                 <span id="turn-player-avatar" class="text-base">🎅</span>
                 <span id="turn-player-name" class="font-black text-amber-300 max-w-[90px] sm:max-w-[140px] truncate">玩家</span>
               </div>
-              <div id="roll-cd-badge" class="hidden dark-glass px-3 py-1 rounded-full text-xs font-black text-amber-100">⏱ <span id="roll-cd-sec" class="tabular-nums text-base">30</span> <span id="roll-cd-label">秒內擲骰</span></div>
-              <div id="dice-count-picker" class="dark-glass rounded-full p-1 flex gap-1">
+            </div>
+
+            <!-- 畫面正中央：擲骰倒數＋擲骰按鈕（只有輪到你、可以擲骰時才出現） -->
+            <div id="roll-vignette"></div>
+            <div id="roll-center" class="fixed z-30 flex-col items-center gap-3 pointer-events-none" style="display:none;left:50%;top:50%;transform:translate(-50%,-50%)">
+              <div id="roll-cd-who" class="px-4 py-1 rounded-full bg-black/70 border-2 border-amber-300 text-amber-200 font-black text-sm sm:text-base"></div>
+              <div id="roll-cd-wrap" class="relative" style="width:min(46vw,210px);height:min(46vw,210px)">
+                <svg viewBox="0 0 120 120" class="absolute inset-0 w-full h-full" style="transform:rotate(-90deg)">
+                  <circle cx="60" cy="60" r="54" fill="rgba(17,17,17,.78)" stroke="rgba(255,255,255,.16)" stroke-width="8"></circle>
+                  <circle id="roll-cd-arc" cx="60" cy="60" r="54" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="0"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <div id="roll-cd-sec" class="tabular-nums font-black leading-none text-white" style="font-size:min(20vw,5.5rem)">30</div>
+                  <div id="roll-cd-label" class="text-[11px] sm:text-xs font-bold text-amber-200 mt-1">秒內擲骰</div>
+                </div>
+              </div>
+              <div id="dice-count-picker" class="dark-glass rounded-full p-1 flex gap-1 pointer-events-auto">
                 <button data-n="1" onclick="setDiceCount(1)" class="dice-n">1 顆</button>
                 <button data-n="2" onclick="setDiceCount(2)" class="dice-n">2 顆</button>
                 <button data-n="3" onclick="setDiceCount(3)" class="dice-n">3 顆</button>
               </div>
-              <button id="btn-roll-dice" onclick="handleDiceAction()" class="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-sm sm:text-base shadow-2xl border-2 border-amber-200 flex items-center gap-2 transition transform active:scale-95">
-                <span id="dice-btn-icon" class="text-xl sm:text-2xl">🎲</span>
+              <button id="btn-roll-dice" onclick="handleDiceAction()" class="pointer-events-auto px-8 sm:px-10 py-4 rounded-3xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-lg sm:text-xl shadow-2xl border-2 border-amber-200 flex items-center gap-2 transition transform active:scale-95">
+                <span id="dice-btn-icon" class="text-2xl sm:text-3xl">🎲</span>
                 <span id="dice-action-label">擲 3D 骰子！</span>
               </button>
             </div>
+
+            <!-- 其他人的倒數提示 -->
+            <div id="roll-cd-pill" class="fixed z-30 pointer-events-none px-5 py-2 rounded-full bg-black/75 border-2 border-amber-300 text-amber-100 font-black text-base sm:text-xl" style="display:none;left:50%;top:68px;transform:translateX(-50%);white-space:nowrap"></div>
           </div>
 
           <!-- Quick Action Strip -->
@@ -1052,6 +1075,15 @@
       }
       playTick(sec) {
         this.playTone(sec <= 3 ? 1320 : 990, 'square', 0.05, 0.07, 0);
+      }
+      playCountTick(sec) {                       // 擲骰倒數：越接近 0 越急促
+        if (sec > 5) this.playTone(880, 'sine', 0.06, 0.06, 0);
+        else if (sec > 3) this.playTone(1046, 'square', 0.07, 0.09, 0);
+        else { this.playTone(1396, 'square', 0.09, 0.12, 0); this.playTone(165, 'sine', 0.16, 0.16, 0); }
+      }
+      playTimeUp() {
+        this.playTone(220, 'sawtooth', 0.35, 0.14, 0);
+        this.playTone(147, 'sawtooth', 0.45, 0.12, 0.12);
       }
       playJail() {
         this.playTone(98, 'square', 0.35, 0.2, 0);
@@ -3561,44 +3593,79 @@
     /* ============================================================
        8. DICE ROLL, MOVEMENT & CARDS
        ============================================================ */
-    /* ---------- 擲骰倒數：沒擲就自動幫他擲 ---------- */
-    let rollCd = null;
+    /* ---------- 擲骰倒數：畫面正中央大倒數，沒擲就自動幫他擲 ---------- */
+    let rollCd = null, rollLocalSince = 0;
     function tickRollCountdown() {
-      const badge = document.getElementById('roll-cd-badge');
-      const secs = currentRoom && currentRoom.settings ? (currentRoom.settings.rollSeconds === undefined ? 30 : currentRoom.settings.rollSeconds) : 0;
-      if (!currentRoom || currentRoom.status !== 'playing' || !['waiting_roll', 'choosing_portal'].includes(currentRoom.turnPhase) || !secs) {
-        rollCd = null; if (badge) badge.classList.add('hidden'); return;
-      }
-      const idx = currentRoom.currentTurnIndex, cp = currentRoom.players[idx];
-      if (!cp) return;
-      const portal = currentRoom.turnPhase === 'choosing_portal';
+      const $ = id => document.getElementById(id);
+      const center = $('roll-center'), pill = $('roll-cd-pill'), vig = $('roll-vignette');
+      const hideAll = () => { center.style.display = 'none'; pill.style.display = 'none'; vig.classList.remove('on'); center.classList.remove('roll-urgent'); rollCd = null; };
+      if (!currentRoom || currentRoom.status !== 'playing') return hideAll();
+      const phase = currentRoom.turnPhase, cp = currentRoom.players[currentRoom.currentTurnIndex];
+      if (!cp || !['waiting_roll', 'choosing_portal'].includes(phase)) return hideAll();
+      const secs = currentRoom.settings.rollSeconds === undefined ? 30 : currentRoom.settings.rollSeconds;
+      const portal = phase === 'choosing_portal';
+      const isActor = cp.uid === currentUser.uid || (cp.isProxy && isHost());
+
+      // 正中央面板：只有輪到你（或關主代理）才顯示；骰子滾動中先收起來
+      const showCenter = isActor && !isRollingLocal && (!portal || secs > 0);
+      center.style.display = showCenter ? 'flex' : 'none';
+      $('btn-roll-dice').style.display = portal ? 'none' : '';
+      $('roll-cd-wrap').style.display = secs > 0 ? '' : 'none';
+      $('roll-cd-who').textContent = portal ? '🚪 請點選棋盤上的目的地' : (cp.uid === currentUser.uid ? '🎲 輪到你了！' : `🎲 輪到 ${cp.avatar} ${cp.name}（代理）`);
+
+      if (!secs) { rollCd = null; pill.style.display = 'none'; vig.classList.remove('on'); center.classList.remove('roll-urgent'); return; }
+
+      const idx = currentRoom.currentTurnIndex;
       const key = `${currentRoom.roundNumber}:${idx}:${currentRoom.lastRoll ? currentRoom.lastRoll.id : 0}:${currentRoom.extraRollPending ? 1 : 0}:${cp.skipTurns || 0}:${portal ? 'p' : 'r'}`;
       const now = performance.now();
       if (!rollCd || rollCd.key !== key || rollCd.secs !== secs) rollCd = { key, secs, deadline: now + secs * 1000, last: now, lastSec: secs + 1, fired: false };
       const dt = now - rollCd.last; rollCd.last = now;
-      if (isRollingLocal || board3D.isMoving()) rollCd.deadline += dt;       // 骰子滾動、棋子走路時暫停
+      if (isRollingLocal) { if (!rollLocalSince) rollLocalSince = now; } else rollLocalSince = 0;
+      if (rollLocalSince && now - rollLocalSince > 12000) {                    // 骰子動畫異常卡住 → 強制解除，避免整局停擺
+        console.warn('[roll-cd] isRollingLocal 卡住超過 12 秒，已強制解除'); isRollingLocal = false; rollLocalSince = 0; renderGameUI();
+      }
+      rollCd.paused = rollCd.paused || 0;
+      if ((isRollingLocal || board3D.isMoving()) && rollCd.paused < 10000) { rollCd.deadline += dt; rollCd.paused += dt; }   // 骰子滾動、棋子走路時暫停（最多暫停 10 秒）
       const remain = Math.max(0, (rollCd.deadline - now) / 1000), sec = Math.ceil(remain);
-      const isActor = cp.uid === currentUser.uid || (cp.isProxy && isHost());
-      const urgent = remain <= 5;
-      badge.classList.remove('hidden');
-      badge.style.color = urgent ? '#fca5a5' : '';
-      document.getElementById('roll-cd-sec').textContent = sec;
-      document.getElementById('roll-cd-label').textContent = portal ? '秒內選擇任意門目的地' : '秒內擲骰';
+      const urgent = remain <= 5, col = urgent ? '#ef4444' : remain <= secs * 0.5 ? '#f59e0b' : '#10b981';
+
+      const secEl = $('roll-cd-sec');
+      secEl.textContent = sec;
+      secEl.style.color = urgent ? '#fecaca' : '#fff';
+      $('roll-cd-arc').style.strokeDashoffset = (339.3 * (1 - remain / secs)).toFixed(1);
+      $('roll-cd-arc').style.stroke = col;
+      $('roll-cd-label').textContent = portal ? '秒內選擇任意門目的地' : (cp.skipTurns > 0 ? '秒內按下略過' : '秒內擲骰');
+      center.classList.toggle('roll-urgent', showCenter && urgent && remain > 0);
+      vig.classList.toggle('on', isActor && urgent && remain > 0 && !isRollingLocal);
+
+      // 其他人只看到上方的倒數提示
+      pill.style.display = !isActor ? 'block' : 'none';
+      if (!isActor) { pill.textContent = `⏳ ${cp.avatar} ${cp.name} ${portal ? '選目的地' : '擲骰中'}・${sec}`; pill.style.color = urgent ? '#fca5a5' : ''; }
+
       if (sec !== rollCd.lastSec) {
         rollCd.lastSec = sec;
-        if (urgent && isActor && sec > 0 && !SFX.muted) SFX.playTick(sec);
+        secEl.classList.remove('cd-pop'); void secEl.offsetWidth; secEl.classList.add('cd-pop');
+        if (isActor && sec > 0 && sec <= 10 && !SFX.muted) SFX.playCountTick(sec);
+        if (isActor && sec > 0 && sec <= 5) { try { navigator.vibrate && navigator.vibrate(sec <= 3 ? 70 : 30); } catch (e) {} }
+      }
+      if (rollCd.fired && !isRollingLocal && now - rollCd.firedAt > 2500 && (rollCd.tries || 0) < 3) {
+        rollCd.fired = false;                                           // 發動後 2.5 秒仍停在擲骰階段 → 再試一次
       }
       if (remain <= 0 && !rollCd.fired && !isRollingLocal) {
         const over = now - rollCd.deadline;
         if (isActor || (isHost() && over >= 4000)) {                     // 本人優先，關主 4 秒後備援
-          rollCd.fired = true;
-          if (portal) {
-            showToast(`⏰ ${cp.name} 沒有選任意門目的地，放棄傳送、換下一位`, 'info');
-            completeTurn();
-          } else {
-            showToast(isActor ? '⏰ 時間到！系統自動幫你擲骰' : `⏰ ${cp.name} 超時，自動擲骰`, 'info');
-            window.handleDiceAction();
-          }
+          rollCd.fired = true; rollCd.firedAt = now; rollCd.tries = (rollCd.tries || 0) + 1;
+          if (isActor && !SFX.muted && rollCd.tries === 1) SFX.playTimeUp();
+          const fail = (e) => { console.error('[auto-roll]', e); showToast('自動擲骰失敗：' + (e && e.message ? e.message : e), 'error'); };
+          try {
+            if (portal) {
+              showToast(`⏰ ${cp.name} 沒有選任意門目的地，放棄傳送、換下一位`, 'info');
+              Promise.resolve(completeTurn()).catch(fail);
+            } else {
+              showToast(isActor ? '⏰ 時間到！系統自動幫你擲骰' : `⏰ ${cp.name} 超時，自動擲骰`, 'info');
+              Promise.resolve(window.handleDiceAction()).catch(fail);
+            }
+          } catch (e) { fail(e); }
         }
       }
     }
