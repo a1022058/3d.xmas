@@ -669,6 +669,9 @@
               <div class="dark-glass px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-black text-emerald-200">
                 第 <span id="round-counter">1</span> 回合
               </div>
+              <div id="my-shield-pill" class="dark-glass px-2.5 py-1.5 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1" style="display:none" title="你的免死金牌數量（別人要強制跟你換禮物時，會自動跳出來問你要不要用）">
+                <span>🛡️</span><span>×<span id="my-shield-num">0</span></span>
+              </div>
             </div>
 
             <!-- Top-Right HUD: Camera View Presets -->
@@ -1113,7 +1116,7 @@
       }
     }
     const SFX = new SoundEngine();
-    const APP_VERSION = 'v12.06';
+    const APP_VERSION = 'v12.07';
     try { document.getElementById('app-ver').textContent = APP_VERSION; } catch (e) {}
     let verWarnedFor = null;
 
@@ -4061,6 +4064,15 @@
       document.getElementById('center-event-desc').textContent = activeTile.desc;
 
       const myShields = myPlayer ? myPlayer.shields : 0;
+      {
+        const pill = document.getElementById('my-shield-pill');
+        pill.style.display = myPlayer ? '' : 'none';
+        document.getElementById('my-shield-num').textContent = myShields;
+        pill.classList.toggle('text-amber-300', myShields > 0 && !isFinalMode);
+        pill.classList.toggle('text-white/50', myShields <= 0 && !isFinalMode);
+        pill.classList.toggle('text-red-300', !!isFinalMode);
+        pill.classList.toggle('line-through', !!isFinalMode && myShields > 0);
+      }
 
       document.getElementById('game-players-list').innerHTML = players.map((p, idx) => {
         const isCurrent = idx === currentRoom.currentTurnIndex;
