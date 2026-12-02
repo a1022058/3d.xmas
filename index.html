@@ -227,6 +227,7 @@
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+  <div id="reconnect-banner" class="hidden fixed top-0 inset-x-0 z-[140] bg-amber-500 text-red-950 font-black text-xs sm:text-sm text-center py-2 px-3 shadow-lg"><span class="inline-block animate-pulse">📡</span> <span id="reconnect-text">連線中斷，重新連線中…</span></div>
 
   <!-- Shield Block Broadcast Overlay -->
   <!-- Jail Broadcast Overlay -->
@@ -385,6 +386,15 @@
         <p id="landing-desc" class="text-emerald-100/85 text-sm sm:text-base max-w-xl mx-auto">
           每人先盲抽一份未拆禮物，在立體 3D 聖誕大富翁棋盤上擲骰跳躍！拆箱、左傳右傳、強盜搶劫、任意門與免死金牌，撐到最後一秒拿到手上的才是你的！
         </p>
+      </div>
+
+      <div id="resume-banner" class="hidden rounded-3xl p-4 mb-4 bg-amber-100 border-2 border-amber-400 text-red-950">
+        <div class="font-black text-sm mb-1">🔌 有一個可以接回的房間</div>
+        <div id="resume-text" class="text-xs sm:text-sm font-bold mb-3"></div>
+        <div class="flex gap-2">
+          <button type="button" onclick="resumeHostNow()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-sm">接回房間</button>
+          <button type="button" onclick="dismissResume()" class="px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-gray-700 font-black text-sm">不用了</button>
+        </div>
       </div>
 
       <!-- Profile Card -->
@@ -998,7 +1008,7 @@
       { id: 'c3', icon: '🕵️', title: '盲盒偵探 10 秒', desc: '你可以偷摸、搖晃場上所有未拆禮物 10 秒鐘，並挑選一份跟你交換！', effect: 'shake' },
       { id: 'c4', icon: '🛡️', title: '天降免死金牌', desc: '恭喜獲得【🛡️ 免死金牌】+1！關鍵時刻可以擋下一次搶劫或強制交換！', effect: 'add_shield' },
       { id: 'c5', icon: '✌️', title: '隔山觀虎鬥', desc: '指定場上另外兩人猜拳，輸家必須把禮物跟贏家強制互換！', effect: 'swap_prompt' },
-      { id: 'c6', icon: '↔️', title: '左右逢源', desc: '你可以直接跟順序在你「左邊」或「右邊」任選一位玩家互換禮物！', effect: 'swap_prompt' },
+      { id: 'c6', icon: '↔️', title: '左右逢源', desc: '只能跟座位號碼「相鄰」的人互換禮物！（例如你是 3 號，就是 2 號或 4 號；1 號的鄰居是最後一號和 2 號）', effect: 'swap_prompt' },
       { id: 'c7', icon: '👀', title: 'X 光透視眼', desc: '偷看場上任意一位玩家的未拆禮物，看完後由你決定要不要跟他換！', effect: 'peek_one' },
       { id: 'c8', icon: '🚀', title: '順風加速車', desc: '系統自動幫你往前衝刺 2 步，並立即執行落點格子的指令！', effect: 'move_forward_2' },
       { id: 'c9', icon: '👑', title: '皇室特權', desc: '若你的禮物還沒拆，可立刻拆開它，並擁有一次跟任意一人互換的權利！', effect: 'royal' },
@@ -1099,7 +1109,7 @@
       }
     }
     const SFX = new SoundEngine();
-    const APP_VERSION = 'v12.02-f';
+    const APP_VERSION = 'v12.04';
     try { document.getElementById('app-ver').textContent = APP_VERSION; } catch (e) {}
     let verWarnedFor = null;
 
@@ -2427,7 +2437,7 @@
     let unsubscribeRoom = null;
     let timerInterval = null;
     let lastEventTimestamp = 0;
-    let lastShieldBroadcastTs = 0;
+    let lastShieldBroadcastTs = null;
     let lastGiftRevealId = null, lastGiftPeekId = null, lastGiftMovesId = null, giftRevealTimer = null, giftMovesTimer = null;
     let startWarned = false, proxyGiftUid = null, peekState = { ts: 0, n: 0, seen: new Set() }, pickMode = null;
     let editingGiftUid = null;
@@ -2445,11 +2455,29 @@
     let p2pRoomState = null;
     let customShareUrl = '';
 
+    /* ============================================================
+       P2P 核心：版本號＋衝突合併、機密（禮物名稱只留在關主端）、座位認領、關主斷線自動接手
+       ============================================================ */
+    /*PURE-BEGIN*/
+    const GUARDED_ROOTS = ['pendingSwap', 'activeEvent'];
+    const isPlainObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    function deepEq(a, b) {
+      if (a === b) return true;
+      if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+      if (Array.isArray(a) !== Array.isArray(b)) return false;
+      if (Array.isArray(a)) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (!deepEq(a[i], b[i])) return false; return true; }
+      const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+      if (ka.length !== kb.length) return false;
+      for (const k of ka) if (!deepEq(a[k], b[k])) return false;
+      return true;
+    }
+
     function applyPatchToObject(target, patch) {
       const next = { ...target };
       for (const [key, val] of Object.entries(patch)) {
         if (key.includes('.')) {
           const parts = key.split('.');
+          if (GUARDED_ROOTS.includes(parts[0]) && !next[parts[0]]) continue;   // 該事件／互換已經結束：過期的局部更新直接丟掉，不要憑空生出殘骸
           let cur = next;
           for (let i = 0; i < parts.length - 1; i++) {
             cur[parts[i]] = { ...(cur[parts[i]] || {}) };
@@ -2463,16 +2491,228 @@
       return next;
     }
 
+    // 三方合併：b＝送出者當時看到的版本、c＝關主現在的版本、n＝送出者要寫入的版本
+    function mergeVal(b, c, n, atomic) {
+      if (deepEq(n, b)) return { ok: true, v: c };          // 送出者沒動這項：保留關主現在的
+      if (deepEq(c, b)) return { ok: true, v: n };          // 別人沒動過：照送出者的
+      if (deepEq(n, c)) return { ok: true, v: c };          // 兩邊結果一樣
+      if (!atomic && isPlainObj(b) && isPlainObj(c) && isPlainObj(n)) {
+        const out = { ...c };
+        for (const k of new Set([...Object.keys(b), ...Object.keys(n)])) {
+          const r = mergeVal(b[k], c[k], n[k], k === 'gift');   // 禮物整份一起搬，不拆開合併
+          if (!r.ok) return { ok: false, key: k };
+          if (r.v === undefined) delete out[k]; else out[k] = r.v;
+        }
+        return { ok: true, v: out };
+      }
+      return { ok: false };
+    }
+
+    function mergePlayers(bArr, cArr, nArr) {
+      bArr = bArr || [];
+      const bm = new Map(bArr.map(p => [p.uid, p])), cm = new Map(cArr.map(p => [p.uid, p])), nm = new Map(nArr.map(p => [p.uid, p]));
+      const sameSeq = (x, y) => x.length === y.length && x.every((u, i) => u === y[i]);
+      const nOrd = nArr.filter(p => bm.has(p.uid)).map(p => p.uid), bOrdN = bArr.filter(p => nm.has(p.uid)).map(p => p.uid);
+      const cOrd = cArr.filter(p => bm.has(p.uid)).map(p => p.uid), bOrdC = bArr.filter(p => cm.has(p.uid)).map(p => p.uid);
+      const clientReordered = !sameSeq(nOrd, bOrdN), othersReordered = !sameSeq(cOrd, bOrdC);
+      if (clientReordered && othersReordered && !sameSeq(nOrd.filter(u => cm.has(u)), cOrd.filter(u => nm.has(u)))) return null;
+      let order = (clientReordered && !othersReordered) ? nArr.map(p => p.uid) : cArr.map(p => p.uid);
+      for (const p of cArr) if (!bm.has(p.uid) && !order.includes(p.uid)) order.push(p.uid);   // 送出者看不到的新加入玩家
+      for (const p of nArr) if (!bm.has(p.uid) && !order.includes(p.uid)) order.push(p.uid);   // 送出者新增的
+      order = order.filter(u => !(bm.has(u) && !nm.has(u)));                                    // 送出者移除的
+      const out = [];
+      for (const u of order) {
+        const b = bm.get(u), c = cm.get(u), n = nm.get(u);
+        if (b && !c) continue;                                                                  // 別人已經移除
+        if (b && c && n) { const r = mergeVal(b, c, n, false); if (!r.ok) return null; out.push(r.v); }
+        else if (c) out.push(c);
+        else if (n) out.push(n);
+      }
+      return out;
+    }
+
+    const EPHEMERAL = { activeEvent: ['busy', 'talentOk', 'talentExtra'], pendingSwap: ['acc'] };
+    const stripEph = (k, o) => { if (!isPlainObj(o) || !EPHEMERAL[k]) return o; const c = { ...o }; EPHEMERAL[k].forEach(f => delete c[f]); return c; };
+
+    function mergePatch(base, cur, patch) {
+      let next = cur; const direct = {};
+      for (const [k, v] of Object.entries(patch)) {
+        if (k.includes('.')) { direct[k] = v; continue; }
+        const b = base[k], c = cur[k];
+        if (deepEq(v, b)) continue;
+        if (deepEq(c, b) || deepEq(stripEph(k, c), stripEph(k, b))) { next = { ...next, [k]: v }; continue; }
+        if (deepEq(v, c)) continue;
+        if (k === 'logs') {
+          const ids = new Set((b || []).map(l => l.id));
+          next = { ...next, logs: [...(v || []).filter(l => !ids.has(l.id)), ...(c || [])].slice(0, 35) };
+          continue;
+        }
+        if (k === 'players') {
+          const m = mergePlayers(b, c, v);
+          if (!m) return { conflict: 'players' };
+          next = { ...next, players: m };
+          continue;
+        }
+        const r = mergeVal(b, c, v, false);
+        if (!r.ok) return { conflict: k + (r.key ? '.' + r.key : '') };
+        next = { ...next, [k]: r.v };
+      }
+      if (Object.keys(direct).length) next = applyPatchToObject(next, direct);
+      return { room: next };
+    }
+
+    // 不變條件：沒拆的禮物，公開狀態裡不能有名稱／買家；拆開的禮物，名稱／買家要公開（由 room.secret 補上）
+    function sanitizeRoom(room) {
+      const gifts = room.secret && room.secret.gifts;
+      let out = room;
+      if (gifts && room.players) {
+        let changed = false;
+        const players = room.players.map(p => {
+          const g = p.gift;
+          if (!g || !g.no) return p;
+          const s = gifts[g.no];
+          if (!s) return p;
+          const ph = `神秘禮物 #${g.no}`;
+          if (g.opened) {
+            if (g.name === s.name && g.ownerUid === s.owner) return p;
+            changed = true;
+            return { ...p, gift: { ...g, name: s.name, ownerUid: s.owner, label: (!g.label || g.label === ph) ? (s.name || ph) : g.label } };
+          }
+          if (!('name' in g) && !('ownerUid' in g) && !(s.name && g.label === s.name)) return p;
+          changed = true;
+          const { name, ownerUid, ...rest } = g;
+          return { ...p, gift: { ...rest, label: (s.name && g.label === s.name) ? ph : g.label } };
+        });
+        if (changed) out = { ...out, players };
+      }
+      const ev = out.activeEvent;
+      if (ev && ev.effect === 'return_owner' && ev.ownerUid === undefined) {   // 物歸原主：原主人是誰由關主端補進事件
+        const actor = out.players.find(p => p.uid === ev.actorUid);
+        const s = actor && actor.gift && gifts && gifts[actor.gift.no];
+        out = { ...out, activeEvent: { ...ev, ownerUid: s ? s.owner : ((actor && actor.gift && actor.gift.ownerUid) || '') } };
+      }
+      if (out.status === 'finished' && !out.finalSecrets && gifts) out = { ...out, finalSecrets: gifts };
+      return out;
+    }
+
+    const redactRoom = room => { const { secret, ...pub } = room; return pub; };
+
+    // 登記禮物：編號依登記順序 1、2、3…（由關主端配發，不會重複）
+    function assignReg(room, uid, name) {
+      const sec = room.secret || { reg: {}, seq: 0 };
+      const reg = { ...(sec.reg || {}) };
+      let seq = Math.max(sec.seq || 0, ...Object.values(reg).map(r => r.no || 0));
+      let no = reg[uid] && reg[uid].no;
+      if (!no) no = ++seq;
+      reg[uid] = { name, no };
+      return { room: { ...room, secret: { ...sec, reg, seq }, regDone: { ...(room.regDone || {}), [uid]: true } }, reg: reg[uid] };
+    }
+
+    // 認領座位：把舊 uid 在整個房間狀態裡換成新 uid
+    function claimSeat(room, oldUid, newUid) {
+      const R = u => (u === oldUid ? newUid : u);
+      const mapKeys = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [R(k), v]));
+      const mapSecrets = g => g && Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { ...v, owner: R(v.owner) }]));
+      const out = { ...room };
+      out.players = room.players.map(p => {
+        let q = p.uid === oldUid ? { ...p, uid: newUid } : p;
+        if (q.gift && q.gift.ownerUid === oldUid) q = { ...q, gift: { ...q.gift, ownerUid: newUid } };
+        return q;
+      });
+      if (room.hostUid === oldUid) out.hostUid = newUid;
+      if (room.regDone) out.regDone = mapKeys(room.regDone);
+      if (room.secret) {
+        const s = { ...room.secret };
+        if (s.reg) s.reg = mapKeys(s.reg);
+        if (s.gifts) s.gifts = mapSecrets(s.gifts);
+        out.secret = s;
+      }
+      if (room.finalSecrets) out.finalSecrets = mapSecrets(room.finalSecrets);
+      if (room.activeEvent) out.activeEvent = { ...room.activeEvent, actorUid: R(room.activeEvent.actorUid), ...(room.activeEvent.ownerUid ? { ownerUid: R(room.activeEvent.ownerUid) } : {}) };
+      if (room.pendingSwap) {
+        const ps = room.pendingSwap;
+        out.pendingSwap = { ...ps, a: R(ps.a), b: R(ps.b), actor: R(ps.actor), by: R(ps.by), victims: ps.victims && ps.victims.map(R), acc: mapKeys(ps.acc) };
+      }
+      if (room.giftReveal && room.giftReveal.uid) out.giftReveal = { ...room.giftReveal, uid: R(room.giftReveal.uid) };
+      return out;
+    }
+    /*PURE-END*/
+
+    const NETCFG = { migrateBase: 16000, migrateStep: 8000, tickMs: 2000, connectTimeout: 5000, watchdogMs: 14000, hbMs: 4000, holdMs: 20000 };
+    const P2P_RTC = { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } };
+    const newPeer = id => new window.Peer(id, P2P_RTC);
+    const RESUME_KEY = 'xmas_host_resume';
+    let p2pHistory = new Map(), p2pJoinInfo = null, p2pLost = null, p2pLastHostMsg = 0;
+    let secretBackup = null, myReg = null, hostHbTimer = null, hostPersistTimer = null, lastBackupSent = null, hostPeekLog = null;
+    const RPC_FNS = {};
+    const RPC_ALLOWED = ['revealGift', 'shuffleUnopenedGifts'];
+    const BLOCKED_PATCH_ROOTS = ['secret', '_rev', 'finalSecrets', 'hostUid', 'regDone', 'hostVer'];
+    const hostLog = (text, type = 'info') => ({ id: crypto.randomUUID(), text, time: getTimeStr(), type });
+
+    // 需要看到「機密」的操作只在關主端執行；客人按下去會轉給關主做
+    function hostOnly(name, impl) {
+      RPC_FNS[name] = impl;
+      return (...args) => {
+        if (useP2PMode && !isHost()) {
+          if (p2pHostConn && p2pHostConn.open) { try { p2pHostConn.send({ type: 'call', fn: name, args }); } catch (e) {} }
+          else showToast('與關主連線中斷，重新連線中…', 'error');
+          return Promise.resolve();
+        }
+        return impl(...args);
+      };
+    }
+
+    function getRegFor(uid) {
+      const sec = currentRoom && currentRoom.secret;
+      if (sec && sec.reg) return sec.reg[uid] || null;
+      return uid === currentUser.uid ? myReg : null;
+    }
+
+    function setReconnectBanner(on, text) {
+      const el = document.getElementById('reconnect-banner'); if (!el) return;
+      el.classList.toggle('hidden', !on);
+      if (text) document.getElementById('reconnect-text').textContent = text;
+    }
+
+    /* ---------- 關主端 ---------- */
+    function hostPersistNow() {
+      if (!useP2PMode || !p2pRoomState || !currentUser) return;
+      try { localStorage.setItem(RESUME_KEY, JSON.stringify({ code: currentRoomCode, uid: currentUser.uid, t: Date.now(), state: p2pRoomState })); } catch (e) {}
+    }
+    function hostPersist() {
+      if (hostPersistTimer) return;
+      hostPersistTimer = setTimeout(() => { hostPersistTimer = null; hostPersistNow(); }, 500);
+    }
+
+    function hostCommit(next) {
+      next = sanitizeRoom(next);
+      const rev = ((p2pRoomState && p2pRoomState._rev) || next._rev || 0) + 1;
+      next = { ...next, _rev: rev };
+      p2pRoomState = next;
+      p2pHistory.set(rev, next); p2pHistory.delete(rev - 80);
+      hostPersist();
+      broadcastP2PState();
+      hostMaybeBackup();
+    }
+
     function broadcastP2PState() {
       if (!p2pRoomState) return;
       p2pClientConns = p2pClientConns.filter(c => c && c.open);
-      p2pClientConns.forEach(conn => {
-        try {
-          conn.send({ type: 'state', room: p2pRoomState });
-        } catch (e) {}
-      });
+      const pub = redactRoom(p2pRoomState);
+      p2pClientConns.forEach(conn => { try { conn.send({ type: 'state', room: pub }); } catch (e) {} });
       currentRoom = p2pRoomState;
       renderAllViews();
+    }
+
+    // 把機密備份給「第一順位接手人」（只放記憶體，不放進公開狀態）
+    function hostMaybeBackup() {
+      const r = p2pRoomState; if (!r || !r.secret) return;
+      let c = null;
+      for (const p of r.players) { if (p.isProxy || p.uid === r.hostUid) continue; c = p2pClientConns.find(x => x.uid === p.uid && x.open); if (c) break; }
+      if (!c) return;
+      if (lastBackupSent && lastBackupSent.conn === c && lastBackupSent.secret === r.secret) return;
+      lastBackupSent = { conn: c, secret: r.secret };
+      try { c.send({ type: 'secretBackup', secret: r.secret }); } catch (e) {}
     }
 
     async function syncUpdateRoom(patch) {
@@ -2480,12 +2720,11 @@
       if (useP2PMode) {
         if (isHost()) {
           if (!p2pRoomState) return;
-          p2pRoomState = applyPatchToObject(p2pRoomState, patch);
-          broadcastP2PState();
+          hostCommit(applyPatchToObject(p2pRoomState, patch));
         } else if (p2pHostConn && p2pHostConn.open) {
-          p2pHostConn.send({ type: 'patch', patch });
+          p2pHostConn.send({ type: 'patch', patch, base: currentRoom ? currentRoom._rev : undefined });
         } else {
-          showToast('與房主連線中斷，請重新加入房間', 'error');
+          showToast('與關主連線中斷，重新連線中…', 'error');
         }
         return;
       }
@@ -2494,14 +2733,375 @@
     }
 
     function cleanupP2P() {
+      clearInterval(hostHbTimer); hostHbTimer = null;
+      if (p2pLost) { clearInterval(p2pLost.timer); p2pLost = null; }
+      setReconnectBanner(false);
       p2pClientConns.forEach(c => { try { c.close(); } catch (e) {} });
       p2pClientConns = [];
       if (p2pHostConn) { try { p2pHostConn.close(); } catch (e) {} }
       p2pHostConn = null;
       if (p2pPeer) { try { p2pPeer.destroy(); } catch (e) {} }
       p2pPeer = null;
-      p2pRoomState = null;
+      p2pRoomState = null; p2pHistory = new Map(); lastBackupSent = null; hostPeekLog = null;
     }
+
+    function startHostPeer(code, state, cb) {
+      cb = cb || {};
+      const peer = newPeer(`xmas-mono-${code}`);
+      p2pPeer = peer;
+      let opened = false;
+      peer.on('open', () => {
+        opened = true;
+        currentRoomCode = code;
+        p2pClientConns = []; p2pHistory = new Map(); p2pRoomState = null; lastBackupSent = null;
+        if (state._rev !== undefined) p2pHistory.set(state._rev, state);
+        hostCommit(state);
+        clearInterval(hostHbTimer);
+        hostHbTimer = setInterval(() => {
+          p2pClientConns = p2pClientConns.filter(c => c && c.open);
+          p2pClientConns.forEach(c => { try { c.send({ type: 'hb' }); } catch (e) {} });
+          hostPersist();
+        }, NETCFG.hbMs);
+        cb.onOpen && cb.onOpen();
+      });
+      peer.on('connection', hostAttach);
+      peer.on('disconnected', () => { if (opened && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} } });
+      peer.on('error', err => {
+        console.error('Peer host error:', err);
+        if (!opened) cb.onFail && cb.onFail(err);
+        else if (err && err.type === 'unavailable-id') hostDemote();
+      });
+      return peer;
+    }
+
+    // 睡著的舊關主醒來，發現房間 ID 已被新關主佔用：改當一般玩家連過去，避免兩個關主各玩各的
+    function hostDemote() {
+      if (!currentRoom || !isHost() || !useP2PMode) return;
+      const me = currentRoom.players.find(p => p.uid === currentUser.uid), code = currentRoomCode;
+      clearInterval(hostHbTimer); hostHbTimer = null;
+      p2pClientConns.forEach(c => { try { c.close(); } catch (e) {} });
+      p2pClientConns = [];
+      try { if (p2pPeer) p2pPeer.destroy(); } catch (e) {}
+      p2pPeer = null; p2pRoomState = null; p2pHistory = new Map(); lastBackupSent = null;
+      try { localStorage.removeItem(RESUME_KEY); } catch (e) {}
+      p2pJoinInfo = { code, player: { uid: currentUser.uid, name: me ? me.name : '玩家', avatar: me ? me.avatar : selectedAvatar, isProxy: false, position: 0, laps: 0, shields: 0, skipTurns: 0, stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 } } };
+      currentRoom = { ...currentRoom, hostUid: '' };
+      showToast('房間已經由其他玩家接手，你改成一般玩家身分連回去', 'info');
+      p2pConnLost();
+    }
+
+    function hostAttach(conn) {
+      p2pClientConns.push(conn);
+      conn.on('data', msg => { try { hostOnMessage(conn, msg); } catch (e) { console.error('[host-msg]', e); } });
+      conn.on('close', () => { p2pClientConns = p2pClientConns.filter(c => c !== conn); });
+      conn.on('error', e => console.warn('[host-conn]', e));
+    }
+
+    function hostOnMessage(conn, msg) {
+      if (!msg || !p2pRoomState) return;
+      if (msg.type === 'tping') { try { conn.send({ type: 'tpong', t0: msg.t0, th: Date.now() }); } catch (e) {} return; }
+      if (msg.type === 'join' && msg.player && msg.player.uid) return hostOnJoin(conn, msg);
+      if (!conn.uid) return;
+      if (msg.type === 'patch' && msg.patch) return hostOnPatch(conn, msg);
+      if (msg.type === 'reg') return hostOnReg(conn, msg);
+      if (msg.type === 'peek') return hostOnPeek(conn, msg);
+      if (msg.type === 'call') return hostOnCall(conn, msg);
+    }
+
+    function hostOnJoin(conn, msg) {
+      const room = p2pRoomState, P = msg.player;
+      if (msg.ver !== APP_VERSION) showToast(`⚠️ ${P.name || '有玩家'} 使用的版本（${msg.ver || '舊版'}）和你（${APP_VERSION}）不同，請對方重新整理`, 'error');
+      const exists = room.players.some(p => p.uid === P.uid);
+      const send = m => { try { conn.send(m); } catch (e) {} };
+      let claimed = null;
+      if (!exists && room.status === 'finished') return send({ type: 'error', message: '這場派對已經結束囉！' });
+      if (exists) {
+        conn.uid = P.uid;
+      } else if (room.status === 'lobby') {
+        conn.uid = P.uid;
+        const num = room.players.length + 1;
+        const np = {
+          uid: P.uid, name: String(P.name || '玩家').slice(0, 12), avatar: P.avatar, isProxy: false, position: 0, laps: 0, shields: 0, skipTurns: 0,
+          stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 },
+          color: PLAYER_COLORS[room.players.length % PLAYER_COLORS.length],
+          gift: { opened: false, label: `神秘未拆禮物 #${num}` }
+        };
+        hostCommit({ ...room, players: [...room.players, np], logs: [hostLog(`🎉 ${np.avatar} ${np.name} 加入了派對！`), ...(room.logs || [])].slice(0, 35) });
+      } else {
+        // 開局後：只能用「和原本完全相同的暱稱」認領原本的位置
+        const nm = String(P.name || '').trim().toLowerCase();
+        const free = room.players.filter(p => !p.isProxy && p.uid !== room.hostUid);
+        const cands = free.filter(p => String(p.name || '').trim().toLowerCase() === nm);
+        if (cands.length !== 1) {
+          return send({ type: 'error', message: cands.length > 1
+            ? '有多位玩家同名，無法自動認領，請請關主處理'
+            : `遊戲已經開始，只能認領原本的位置：請輸入和原本完全相同的暱稱。目前可認領：${free.map(p => p.name).join('、') || '（沒有）'}` });
+        }
+        const old = cands[0].uid;
+        p2pClientConns.filter(c => c !== conn && c.uid === old).forEach(c => {
+          try { c.send({ type: 'kicked', message: '你的位置已被另一台裝置認領，這台已退出' }); } catch (e) {}
+          setTimeout(() => { try { c.close(); } catch (e) {} }, 400);
+        });
+        conn.uid = P.uid;
+        claimed = cands[0].name;
+        const next = claimSeat(room, old, P.uid);
+        hostCommit({ ...next, logs: [hostLog(`🔁 ${cands[0].avatar} ${cands[0].name} 用新的裝置認領了原本的位置！`), ...(next.logs || [])].slice(0, 35) });
+      }
+      const sec = p2pRoomState.secret;
+      send({ type: 'mine', reg: (sec && sec.reg && sec.reg[P.uid]) || null });
+      if (claimed) send({ type: 'claimed', name: claimed });
+      if (exists) send({ type: 'state', room: redactRoom(p2pRoomState) });
+      hostMaybeBackup();
+    }
+
+    function hostOnPatch(conn, msg) {
+      const patch = {};
+      for (const [k, v] of Object.entries(msg.patch)) if (!BLOCKED_PATCH_ROOTS.includes(k.split('.')[0])) patch[k] = v;
+      const cur = p2pRoomState;
+      const base = (msg.base === undefined || msg.base === cur._rev) ? cur : p2pHistory.get(msg.base);
+      const deny = key => { try { conn.send({ type: 'conflict', key }); } catch (e) {} };
+      if (!base) return deny('stale');
+      const r = mergePatch(base, cur, patch);
+      if (r.conflict) return deny(r.conflict);
+      hostCommit(r.room);
+    }
+
+    function hostOnReg(conn, msg) {
+      const room = p2pRoomState;
+      const name = String(msg.name || '').trim().slice(0, 20);
+      if (room.status !== 'lobby' || !name) return;
+      const r = assignReg(room, conn.uid, name);
+      hostCommit(r.room);
+      try { conn.send({ type: 'mine', reg: r.reg, toast: true }); } catch (e) {}
+    }
+
+    function hostPeek(room, requesterUid, targetUid) {
+      const ev = room.activeEvent;
+      if (room.status !== 'playing' || !ev || room.turnPhase !== 'showing_card' || !['peek', 'peek_one'].includes(ev.effect)) return { error: '現在不能偷看' };
+      if (ev.actorUid !== requesterUid) return { error: '只有觸發者能偷看' };
+      const t = room.players.find(p => p.uid === targetUid);
+      if (!t) return { error: '找不到這位玩家' };
+      if (t.gift.opened) return { error: '這份禮物已經拆開了' };
+      const max = ev.effect === 'peek' ? 2 : 1;
+      if (!hostPeekLog || hostPeekLog.ts !== ev.timestamp) hostPeekLog = { ts: ev.timestamp, set: new Set() };
+      if (!hostPeekLog.set.has(targetUid) && hostPeekLog.set.size >= max) return { error: '偷看次數已經用完了' };
+      hostPeekLog.set.add(targetUid);
+      const s = room.secret && room.secret.gifts && room.secret.gifts[t.gift.no];
+      return { no: t.gift.no, name: s ? s.name : '', ev, t };
+    }
+    const peekPatch = (room, r, byUid) => ({
+      giftPeek: { id: Date.now() + '_' + byUid, by: byUid, viewer: r.ev.actorName, target: `${r.t.avatar} ${r.t.name}` },
+      logs: [hostLog(`👀 ${r.ev.actorName} 偷看了 ${r.t.avatar} ${r.t.name} 的禮物！`, 'card'), ...(room.logs || [])].slice(0, 35)
+    });
+
+    function hostOnPeek(conn, msg) {
+      const room = p2pRoomState, r = hostPeek(room, conn.uid, msg.target);
+      if (r.error) { try { conn.send({ type: 'peekDenied', target: msg.target, message: r.error }); } catch (e) {} return; }
+      try { conn.send({ type: 'peekResult', actor: conn.uid, target: msg.target, no: r.no, name: r.name }); } catch (e) {}
+      hostCommit({ ...room, ...peekPatch(room, r, conn.uid) });
+    }
+
+    function hostOnCall(conn, msg) {
+      if (!RPC_ALLOWED.includes(msg.fn) || !RPC_FNS[msg.fn]) return;
+      const room = p2pRoomState, ev = room.activeEvent;
+      if (room.status !== 'playing' || !ev || room.turnPhase !== 'showing_card' || ev.actorUid !== conn.uid) return;
+      const args = Array.isArray(msg.args) ? msg.args.slice(0, 4) : [];
+      Promise.resolve(RPC_FNS[msg.fn](...args)).catch(e => console.error('[rpc]', msg.fn, e));
+    }
+
+    /* ---------- 客人端 ---------- */
+    function clientAttach(conn, code) {
+      p2pHostConn = conn; p2pLastHostMsg = performance.now();
+      conn.on('data', msg => { try { clientOnMessage(msg, code); } catch (e) { console.error('[client-msg]', e); } });
+      conn.on('close', () => { if (p2pHostConn === conn) { p2pHostConn = null; p2pConnLost(); } });
+      conn.on('error', e => console.warn('[client-conn]', e));
+    }
+
+    function clientOnMessage(msg, code) {
+      if (!msg) return;
+      p2pLastHostMsg = performance.now();
+      switch (msg.type) {
+        case 'state':
+          if (verWarnedFor !== code && msg.room.hostVer !== APP_VERSION) {
+            verWarnedFor = code;
+            showToast(msg.room.hostVer ? `⚠️ 你的版本（${APP_VERSION}）和關主（${msg.room.hostVer}）不同，請重新整理頁面` : `⚠️ 關主還在舊版本，請關主重新整理頁面（電腦 Ctrl+Shift+R／手機下拉重整）`, 'error');
+          }
+          currentRoom = msg.room; renderAllViews(); break;
+        case 'tpong': musicOnPong(msg); break;
+        case 'mine':
+          myReg = msg.reg || null;
+          if (msg.toast && myReg) { SFX.playHop(); showToast(`已登記「${myReg.name}」，貼紙編號 #${myReg.no}`, 'success'); }
+          if (currentRoom) renderAllViews();
+          break;
+        case 'peekResult': rememberPeek(msg.actor, msg.no, msg.name); refreshPeekBacks(); break;
+        case 'peekDenied': showToast(msg.message || '不能偷看', 'error'); peekRevert(msg.target); break;
+        case 'conflict': showToast('剛剛有人同時操作，這個動作沒有生效（以先完成的為準），請看一下畫面再試一次', 'info'); break;
+        case 'secretBackup': secretBackup = msg.secret; break;
+        case 'claimed': showToast(`🔁 已認領「${msg.name}」原本的位置，歡迎回來！`, 'success'); break;
+        case 'kicked': showToast(msg.message || '你已被移出房間', 'error'); leaveRoomNow(); break;
+        case 'bye': showToast('關主已結束這場派對', 'info'); leaveRoomNow(); break;
+        case 'error': showToast(msg.message || '加入失敗', 'error'); leaveRoomNow(); break;
+        default: break;   // hb
+      }
+    }
+
+    function p2pConnLost() {
+      if (!useP2PMode || !currentRoomCode || !currentRoom || isHost() || p2pLost) return;
+      if (currentRoom.status === 'finished') { showToast('與關主的連線已中斷', 'error'); return; }
+      p2pLost = { startedAt: performance.now(), busy: false, migrating: false, holdUntil: 0, timer: setInterval(p2pLostTick, NETCFG.tickMs) };
+      setReconnectBanner(true, '與關主的連線中斷，重新連線中…');
+      p2pLostTick();
+    }
+
+    function p2pLostTick() {
+      const L = p2pLost;
+      if (!L) return;
+      if (!currentRoom || !currentRoomCode) { clearInterval(L.timer); p2pLost = null; return; }
+      if (L.busy || L.migrating) return;
+      const now = performance.now(), elapsed = now - L.startedAt;
+      const list = currentRoom.players.filter(p => !p.isProxy && p.uid !== currentRoom.hostUid);
+      const rank = Math.max(0, list.findIndex(p => p.uid === currentUser.uid));
+      if (elapsed > NETCFG.migrateBase + rank * NETCFG.migrateStep && now > L.holdUntil && p2pJoinInfo) return tryBecomeHost();
+      L.busy = true;
+      p2pTryReconnect(currentRoomCode).then(ok => {
+        L.busy = false;
+        if (!ok || p2pLost !== L) return;
+        clearInterval(L.timer); p2pLost = null;
+        setReconnectBanner(false);
+        showToast('✅ 已重新連上關主', 'success');
+        setTimeout(musicSyncStart, 400);
+      }).catch(() => { L.busy = false; });
+    }
+
+    function wirePeerKeepAlive(peer) {
+      peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+      peer.on('error', e => console.warn('[peer]', e && e.type));
+    }
+
+    function p2pTryReconnect(code) {
+      return new Promise(resolve => {
+        let done = false;
+        const fin = ok => { if (!done) { done = true; resolve(ok); } };
+        const go = () => {
+          let conn;
+          try { conn = p2pPeer.connect(`xmas-mono-${code}`, { reliable: true }); } catch (e) { return fin(false); }
+          const to = setTimeout(() => { try { conn.close(); } catch (e) {} fin(false); }, NETCFG.connectTimeout);
+          conn.on('open', () => {
+            clearTimeout(to);
+            if (done) { try { conn.close(); } catch (e) {} return; }
+            clientAttach(conn, code);
+            conn.send({ type: 'join', ver: APP_VERSION, player: p2pJoinInfo.player });
+            fin(true);
+          });
+          conn.on('error', () => { clearTimeout(to); fin(false); });
+        };
+        if (!p2pPeer || p2pPeer.destroyed) {
+          p2pPeer = newPeer(undefined); wirePeerKeepAlive(p2pPeer);
+          p2pPeer.once('open', go);
+          setTimeout(() => fin(false), NETCFG.connectTimeout + 2000);
+        } else if (p2pPeer.disconnected) {
+          try { p2pPeer.reconnect(); } catch (e) {}
+          p2pPeer.once('open', go);
+          setTimeout(() => fin(false), NETCFG.connectTimeout + 2000);
+        } else go();
+      });
+    }
+
+    // 關主太久沒回來：照順序由第一位還在線的玩家接手（用同一個房間 ID 重新開房，其他人會自動連回來）
+    function tryBecomeHost() {
+      const L = p2pLost;
+      if (!L || L.migrating || !currentRoom) return;
+      L.migrating = true;
+      setReconnectBanner(true, '關主離線太久，正在接手成為新關主…');
+      const code = currentRoomCode, snap = currentRoom, oldHost = snap.hostUid;
+      const oldHostP = snap.players.find(p => p.uid === oldHost);
+      try { if (p2pHostConn) p2pHostConn.close(); } catch (e) {}
+      p2pHostConn = null;
+      try { if (p2pPeer) p2pPeer.destroy(); } catch (e) {}
+      p2pPeer = null;
+      const nos = snap.players.map(p => (p.gift && p.gift.no) || 0);
+      const secret = secretBackup || { reg: {}, gifts: {}, seq: Math.max(0, ...nos) };
+      const me = snap.players.find(p => p.uid === currentUser.uid);
+      const state = {
+        ...snap, hostUid: currentUser.uid, hostVer: APP_VERSION, secret,
+        logs: [hostLog(`👑 ${oldHostP ? oldHostP.name : '原關主'} 離線，${me ? me.avatar + ' ' + me.name : '一位玩家'} 接手成為新關主！`, 'info'), ...(snap.logs || [])].slice(0, 35)
+      };
+      const failBack = err => {
+        // 房間 ID 已經被別人（新關主或剛回來的原關主）佔用，或一直開不起來 → 改回客人身分連過去
+        console.warn('[migrate] failed', err && err.type);
+        try { if (p2pPeer) p2pPeer.destroy(); } catch (e) {}
+        p2pPeer = null; p2pRoomState = null;
+        L.migrating = false; L.holdUntil = performance.now() + NETCFG.holdMs;
+        setReconnectBanner(true, '有人已經接手成為新關主，正在連過去…');
+      };
+      setTimeout(() => { if (p2pLost === L && L.migrating && !p2pRoomState) failBack({ type: 'timeout' }); }, 10000);
+      startHostPeer(code, state, {
+        onOpen: () => {
+          if (p2pLost === L) { clearInterval(L.timer); p2pLost = null; }
+          setReconnectBanner(false);
+          MUSIC.syncMode = 'host'; MUSIC.offset = 0; MUSIC.rtt = 0;
+          showToast('👑 你已接手成為新關主，遊戲會繼續進行', 'success');
+        },
+        onFail: failBack
+      });
+    }
+
+    setInterval(() => {   // 手機睡眠、半死不活的連線：太久沒收到關主的心跳就主動重連
+      if (!useP2PMode || !currentRoom || !currentRoomCode || isHost() || p2pLost || !p2pHostConn) return;
+      if (performance.now() - p2pLastHostMsg > NETCFG.watchdogMs) {
+        const c = p2pHostConn; p2pHostConn = null;
+        try { c.close(); } catch (e) {}
+        p2pConnLost();
+      }
+    }, 3000);
+
+    /* ---------- 關主重新整理／關掉分頁後接回房間 ---------- */
+    function readResume() {
+      try { const o = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null'); if (o && o.code && o.uid && o.state) return o; } catch (e) {}
+      return null;
+    }
+    function checkResume() {
+      if (!useP2PMode || currentRoom) return;
+      const o = readResume(); if (!o) return;
+      const age = Date.now() - o.t;
+      if (age > 6 * 3600 * 1000) { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return; }
+      if (o.uid === currentUser.uid && age < 120000) { resumeHost(); return; }   // 同一個分頁重新整理：直接接回
+      if (age < 20000) return;                                                   // 還有另一個分頁正在當關主
+      const b = document.getElementById('resume-banner'); if (!b) return;
+      document.getElementById('resume-text').textContent = `偵測到你之前開的房間 ${o.code}（${Math.max(1, Math.round(age / 60000))} 分鐘前）。要接回去繼續當關主嗎？`;
+      b.classList.remove('hidden');
+    }
+    function resumeHost() {
+      const o = readResume(); if (!o) return;
+      document.getElementById('resume-banner').classList.add('hidden');
+      try { sessionStorage.setItem('xmas_mono_uid', o.uid); } catch (e) {}
+      currentUser = { uid: o.uid };
+      const idEl = document.getElementById('display-full-uid'); if (idEl) idEl.textContent = o.uid;
+      showToast(`正在接回房間 ${o.code}…`, 'info');
+      let tries = 0;
+      const attempt = () => {
+        tries++;
+        cleanupP2P();
+        startHostPeer(o.code, { ...o.state, hostUid: o.uid, hostVer: APP_VERSION }, {
+          onOpen: () => showToast(`✅ 已接回房間 ${o.code}，大家會自動連回來`, 'success'),
+          onFail: err => {
+            if (err && err.type === 'unavailable-id' && tries < 8) return setTimeout(attempt, 2500);
+            showToast('接回失敗：房間可能已由其他玩家接手，請輸入房號以一般玩家身分加入', 'error');
+            try { localStorage.removeItem(RESUME_KEY); } catch (e) {}
+          }
+        });
+      };
+      attempt();
+    }
+    window.resumeHostNow = resumeHost;
+    window.dismissResume = () => { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} document.getElementById('resume-banner').classList.add('hidden'); };
+    window.addEventListener('pagehide', () => { if (useP2PMode && p2pRoomState && currentRoom && isHost()) hostPersistNow(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!useP2PMode) return;
+      if (document.hidden) { if (p2pRoomState && currentRoom && isHost()) hostPersistNow(); }
+      else if (p2pPeer && isHost() && p2pPeer.disconnected) { try { p2pPeer.reconnect(); } catch (e) {} }
+    });
+
 
     function renderAvatarPicker() {
       const container = document.getElementById('avatar-picker');
@@ -2665,6 +3265,7 @@
           // Automatically switch to Standalone P2P Multiplayer Mode (e.g. Netlify)
           useP2PMode = true;
           currentUser = { uid: getStableUid() };
+          setTimeout(checkResume, 300);
           document.getElementById('auth-status-badge').innerHTML = `
             <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
             <span class="text-emerald-700 font-bold">獨立網站連線模式就緒・隨時可開房或加入</span>
@@ -2693,6 +3294,7 @@
         console.error('Init Error:', err);
         useP2PMode = true;
         currentUser = { uid: getStableUid() };
+        setTimeout(checkResume, 300);
         document.getElementById('auth-status-badge').innerHTML = `
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
           <span class="text-emerald-700 font-bold">獨立網站連線模式就緒・隨時可開房或加入</span>
@@ -2842,6 +3444,9 @@
         extraRollPending: false,
         activeEvent: null,
         shieldBroadcast: null,
+        _rev: 0,
+        regDone: {},
+        secret: { reg: {}, seq: 0 },
         players: [{
           uid: currentUser.uid,
           name: nickname,
@@ -2868,73 +3473,14 @@
           return showToast('連線元件載入中，請稍候 2 秒再試一次', 'error');
         }
         cleanupP2P();
+        p2pJoinInfo = null; myReg = null; secretBackup = null;
         showToast('正在開啟派對房間...', 'info');
-        const peerId = `xmas-mono-${code}`;
-        p2pPeer = new window.Peer(peerId, {
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        });
-
-        p2pPeer.on('open', () => {
-          currentRoomCode = code;
-          p2pRoomState = newRoom;
-          currentRoom = newRoom;
-          SFX.playCard();
-          showToast(`房間 ${code} 建立成功！快複製房號與連結邀請大家`, 'success');
-          renderAllViews();
-        });
-
-        p2pPeer.on('connection', (conn) => {
-          p2pClientConns.push(conn);
-          conn.on('data', (msg) => {
-            if (!p2pRoomState || !msg) return;
-            if (msg.type === 'join' && msg.player) {
-              if (msg.ver !== APP_VERSION) showToast(`⚠️ ${msg.player.name || '有玩家'} 使用的版本（${msg.ver || '舊版'}）和你（${APP_VERSION}）不同，請對方重新整理`, 'error');
-              if (p2pRoomState.status === 'finished') {
-                conn.send({ type: 'error', message: '這場派對已經結束囉！' });
-                return;
-              }
-              const exists = p2pRoomState.players.some(p => p.uid === msg.player.uid);
-              if (!exists) {
-                const num = p2pRoomState.players.length + 1;
-                const newPlayer = {
-                  ...msg.player,
-                  color: PLAYER_COLORS[p2pRoomState.players.length % PLAYER_COLORS.length],
-                  gift: { opened: false, label: `神秘未拆禮物 #${num}` }
-                };
-                p2pRoomState = {
-                  ...p2pRoomState,
-                  players: [...p2pRoomState.players, newPlayer],
-                  logs: [{
-                    id: crypto.randomUUID(),
-                    text: `🎉 ${newPlayer.avatar} ${newPlayer.name} 加入了派對！`,
-                    time: getTimeStr(),
-                    type: 'info'
-                  }, ...(p2pRoomState.logs || [])].slice(0, 35)
-                };
-              }
-              broadcastP2PState();
-            } else if (msg.type === 'patch' && msg.patch) {
-              p2pRoomState = applyPatchToObject(p2pRoomState, msg.patch);
-              broadcastP2PState();
-            } else if (msg.type === 'tping') {
-              try { conn.send({ type: 'tpong', t0: msg.t0, th: Date.now() }); } catch (e) {}
-            }
-          });
-          conn.on('close', () => {
-            p2pClientConns = p2pClientConns.filter(c => c !== conn);
-          });
-        });
-
-        p2pPeer.on('error', (err) => {
-          console.error('Peer host error:', err);
-          if (!currentRoom) {
-            showToast('開房連線失敗，請再按一次建立房間', 'error');
-          }
+        startHostPeer(code, newRoom, {
+          onOpen: () => {
+            SFX.playCard();
+            showToast(`房間 ${code} 建立成功！快複製房號與連結邀請大家`, 'success');
+          },
+          onFail: () => showToast('開房連線失敗，請再按一次建立房間', 'error')
         });
         return;
       }
@@ -2970,15 +3516,14 @@
         }
         cleanupP2P();
         showToast(`正在連線至房間 ${code}...`, 'info');
-        p2pPeer = new window.Peer(undefined, {
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        });
-
+        const player = {
+          uid: currentUser.uid, name: nickname, avatar: selectedAvatar, isProxy: false,
+          position: 0, laps: 0, shields: 0, skipTurns: 0,
+          stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
+        };
+        p2pJoinInfo = { code, player }; myReg = null;
+        const peer = newPeer(undefined);
+        p2pPeer = peer;
         let connected = false;
         const joinTimeout = setTimeout(() => {
           if (!connected) {
@@ -2987,63 +3532,24 @@
           }
         }, 9000);
 
-        p2pPeer.on('open', () => {
-          const conn = p2pPeer.connect(`xmas-mono-${code}`, { reliable: true });
-          p2pHostConn = conn;
+        peer.on('open', () => {
+          const conn = peer.connect(`xmas-mono-${code}`, { reliable: true });
           conn.on('open', () => {
             connected = true;
             clearTimeout(joinTimeout);
             currentRoomCode = code;
-            conn.send({
-              type: 'join',
-              ver: APP_VERSION,
-              player: {
-                uid: currentUser.uid,
-                name: nickname,
-                avatar: selectedAvatar,
-                isProxy: false,
-                position: 0,
-                laps: 0,
-                shields: 0,
-                skipTurns: 0,
-                stats: { totalSteps: 0, cardsDrawn: 0, shieldsUsed: 0, swaps: 0 }
-              }
-            });
+            clientAttach(conn, code);
+            conn.send({ type: 'join', ver: APP_VERSION, player });
             SFX.playHop();
             showToast(`成功加入房間 ${code}！`, 'success');
             setTimeout(musicSyncStart, 600);
           });
-
-          conn.on('data', (msg) => {
-            if (!msg) return;
-            if (msg.type === 'state' && msg.room) {
-              if (verWarnedFor !== code && msg.room.hostVer !== APP_VERSION) {
-                verWarnedFor = code;
-                showToast(msg.room.hostVer ? `⚠️ 你的版本（${APP_VERSION}）和關主（${msg.room.hostVer}）不同，請重新整理頁面` : `⚠️ 關主還在舊版本，請關主重新整理頁面（電腦 Ctrl+Shift+R／手機下拉重整）`, 'error');
-              }
-              currentRoom = msg.room;
-              renderAllViews();
-            } else if (msg.type === 'tpong') {
-              musicOnPong(msg);
-            } else if (msg.type === 'error') {
-              showToast(msg.message || '加入失敗', 'error');
-              leaveRoomNow();
-            }
-          });
-
-          conn.on('close', () => {
-            if (currentRoomCode === code) {
-              showToast('與關主的連線已中斷', 'error');
-            }
-          });
         });
-
-        p2pPeer.on('error', (err) => {
+        wirePeerKeepAlive(peer);
+        peer.on('error', (err) => {
           console.error('Peer join error:', err);
           clearTimeout(joinTimeout);
-          if (!connected) {
-            showToast(`無法連線至房號「${code}」，請確認關主是否仍在線上`, 'error');
-          }
+          if (!connected) showToast(`無法連線至房號「${code}」，請確認關主是否仍在線上`, 'error');
         });
         return;
       }
@@ -3057,6 +3563,7 @@
 
         if (existingIdx === -1) {
           if (data.status === 'finished') return showToast('這場派對已經結束囉！', 'error');
+          if (data.status !== 'lobby') return showToast('遊戲已經開始，無法中途加入新玩家（斷線的玩家請用原本的瀏覽器分頁重新進入）', 'error');
           const num = data.players.length + 1;
           const updatedPlayers = [...data.players, {
             uid: currentUser.uid,
@@ -3193,9 +3700,10 @@
               </div>
               <div class="text-[10px] text-gray-500 font-bold leading-snug">順序 #${idx + 1}
                 ${(() => {
-                  const r = (currentRoom.giftRegistry || {})[p.uid];
+                  const done = (currentRoom.regDone || {})[p.uid];
                   const canSee = p.uid === currentUser.uid || (hostFlag && p.isProxy);
-                  return r ? `<span class="text-emerald-700">・🎁 已登記${canSee ? ' #' + r.no : ''}</span>` : '<span class="text-orange-600">・⚠️ 未登記禮物</span>';
+                  const r = canSee ? getRegFor(p.uid) : null;
+                  return done ? `<span class="text-emerald-700">・🎁 已登記${r ? ' #' + r.no : ''}</span>` : '<span class="text-orange-600">・⚠️ 未登記禮物</span>';
                 })()}
               </div>
             </div>
@@ -3209,14 +3717,15 @@
         </div>
       `).join('');
 
-      const reg = currentRoom.giftRegistry || {};
-      const regCount = currentRoom.players.filter(p => reg[p.uid]).length;
+      const regDone = currentRoom.regDone || {};
+      const regCount = currentRoom.players.filter(p => regDone[p.uid]).length;
       document.getElementById('gift-register-progress').textContent = `已登記 ${regCount} / ${currentRoom.players.length}`;
-      const myReg = reg[currentUser.uid];
+      if (!regDone[currentUser.uid]) myReg = null;
+      const mr = getRegFor(currentUser.uid);
       const myInput = document.getElementById('input-my-gift-name');
-      if (myInput && document.activeElement !== myInput && myReg && myInput.value !== myReg.name) myInput.value = myReg.name;
-      document.getElementById('my-gift-no-hint').innerHTML = myReg
-        ? `✅ 已登記「${escapeHtml(myReg.name)}」，請在實體禮物貼上編號 <span class="inline-block bg-red-600 text-white px-2 py-0.5 rounded-lg text-base">#${myReg.no}</span>`
+      if (myInput && document.activeElement !== myInput && mr && myInput.value !== mr.name) myInput.value = mr.name;
+      document.getElementById('my-gift-no-hint').innerHTML = mr
+        ? `✅ 已登記「${escapeHtml(mr.name)}」，請在實體禮物貼上編號 <span class="inline-block bg-red-600 text-white px-2 py-0.5 rounded-lg text-base">#${mr.no}</span>`
         : '';
 
       const s = currentRoom.settings;
@@ -3281,17 +3790,17 @@
     async function registerGiftFor(uid, rawName) {
       const name = (rawName || '').trim().slice(0, 20);
       if (!name) return showToast('請先輸入禮物名稱！', 'error');
-      const reg = currentRoom.giftRegistry || {};
-      let no = reg[uid] && reg[uid].no;
-      if (!no) {
-        const used = new Set(Object.values(reg).map(r => r.no));
-        const free = [];
-        for (let i = 11; i <= 99; i++) if (!used.has(i)) free.push(i);
-        no = free.length ? free[Math.floor(Math.random() * free.length)] : 100 + Object.keys(reg).length;
+      if (!currentRoom || currentRoom.status !== 'lobby') return;
+      if (useP2PMode && !isHost()) {                       // 編號由關主依「登記順序」配發（1、2、3…），回覆後才會顯示
+        if (uid !== currentUser.uid) return;
+        if (p2pHostConn && p2pHostConn.open) p2pHostConn.send({ type: 'reg', name });
+        else showToast('與關主連線中斷，重新連線中…', 'error');
+        return;
       }
-      await syncUpdateRoom({ ['giftRegistry.' + uid]: { name, no } });
+      const r = assignReg(currentRoom, uid, name);
+      await syncUpdateRoom({ secret: r.room.secret, regDone: r.room.regDone });
       SFX.playHop();
-      showToast(`已登記「${name}」，貼紙編號 #${no}`, 'success');
+      showToast(`已登記「${name}」，貼紙編號 #${r.reg.no}`, 'success');
     }
 
     window.registerMyGift = async () => {
@@ -3303,7 +3812,7 @@
       const p = currentRoom.players.find(x => x.uid === uid);
       if (!p || !isHost()) return;
       proxyGiftUid = uid;
-      const r = (currentRoom.giftRegistry || {})[uid];
+      const r = getRegFor(uid);
       document.getElementById('gift-register-target').textContent = `替 ${p.avatar} ${p.name} 登記他買的禮物`;
       document.getElementById('input-proxy-gift-name').value = r ? r.name : '';
       document.getElementById('modal-gift-register').classList.remove('hidden');
@@ -3327,8 +3836,13 @@
 
     window.removeLobbyPlayer = async (uid) => {
       if (!isHost() || !currentRoom) return;
-      await syncUpdateRoom({
-        players: currentRoom.players.filter(p => p.uid !== uid)
+      const patch = { players: currentRoom.players.filter(p => p.uid !== uid) };
+      const rd = { ...(currentRoom.regDone || {}) }; delete rd[uid]; patch.regDone = rd;
+      if (currentRoom.secret) { const rg = { ...(currentRoom.secret.reg || {}) }; delete rg[uid]; patch.secret = { ...currentRoom.secret, reg: rg }; }
+      await syncUpdateRoom(patch);
+      if (useP2PMode) p2pClientConns.filter(c => c.uid === uid).forEach(c => {      // 被移除的人不要自動重連回來
+        try { c.send({ type: 'kicked', message: '你已被關主移出房間' }); } catch (e) {}
+        setTimeout(() => { try { c.close(); } catch (e) {} }, 400);
       });
     };
 
@@ -3337,7 +3851,8 @@
       if (currentRoom.players.length < 2) {
         return showToast('至少需要 2 位玩家才能開始！（關主可點「新增現場代理玩家」測試）', 'error');
       }
-      const reg0 = currentRoom.giftRegistry || {};
+      const sec0 = currentRoom.secret || {};
+      const reg0 = sec0.reg || {};
       const missing = currentRoom.players.filter(p => !reg0[p.uid]);
       if (missing.length && !startWarned) {
         startWarned = true;
@@ -3346,16 +3861,11 @@
       startWarned = false;
 
       // 禮物編號與錯排分配：每位玩家拿到的一定不是自己買的（Sattolo 單一循環）
-      const used = new Set();
+      // 編號依登記順序（1、2、3…）；沒登記的人接在後面順延
+      let seq = Math.max(sec0.seq || 0, ...Object.values(reg0).map(r => r.no || 0));
       const ents = currentRoom.players.map(p => {
         const r = reg0[p.uid];
-        return { uid: p.uid, name: r ? r.name : '', no: r ? r.no : null };
-      });
-      ents.forEach(e => { if (e.no && used.has(e.no)) e.no = null; if (e.no) used.add(e.no); });
-      ents.forEach(e => {
-        if (e.no) return;
-        const free = []; for (let i = 11; i <= 99; i++) if (!used.has(i)) free.push(i);
-        e.no = free[Math.floor(Math.random() * free.length)]; used.add(e.no);
+        return { uid: p.uid, name: r ? r.name : '', no: r ? r.no : ++seq };
       });
       const perm = ents.map((_, i) => i);
       for (let i = perm.length - 1; i > 0; i--) {
@@ -3364,10 +3874,10 @@
       }
       const newPlayers = currentRoom.players.map((p, i) => {
         const g = ents[perm[i]];
-        return { ...p, gift: { opened: false, label: `神秘禮物 #${g.no}`, no: g.no, ownerUid: g.uid, name: g.name } };
+        return { ...p, gift: { opened: false, label: `神秘禮物 #${g.no}`, no: g.no } };     // 名稱與買家只放在關主端的 secret，拆開後才公開
       });
-      const newReg = {};
-      ents.forEach(e => { newReg[e.uid] = { name: e.name, no: e.no }; });
+      const newSecret = { gifts: {}, seq };
+      ents.forEach(e => { newSecret.gifts[e.no] = { name: e.name, owner: e.uid }; });
 
       const now = Date.now();
       const s = currentRoom.settings;
@@ -3376,7 +3886,9 @@
       await syncUpdateRoom({
         status: 'playing',
         players: newPlayers,
-        giftRegistry: newReg,
+        secret: newSecret,
+        regDone: {},
+        finalSecrets: null,
         giftReveal: null,
         giftPeek: null,
         giftMoves: null,
@@ -3495,7 +4007,7 @@
                     ${p.skipTurns > 0 ? '<span class="text-[10px] bg-slate-700 text-white px-1.5 py-0.5 rounded-full">🚔 暫停</span>' : ''}
                   </div>
                   <div class="text-[11px] text-gray-500 font-bold">
-                    #${tile.num} ${tile.name} ・ ${p.laps} 圈
+                    座位${idx + 1}・#${tile.num} ${tile.name} ・ ${p.laps} 圈
                   </div>
                 </div>
               </div>
@@ -3550,6 +4062,8 @@
       }
     }
 
+    // 關主時間（P2P 下用 tping 量到的時差，避免手機時鐘不準造成倒數顯示不一致）
+    const hostNowMs = () => Date.now() + ((useP2PMode && !isHost()) ? (MUSIC.offset || 0) : 0);
     function updateProgressDisplay() {
       if (!currentRoom) return;
       const s = currentRoom.settings;
@@ -3557,7 +4071,7 @@
       const labelEl = document.getElementById('progress-label');
 
       if (s.endMode === 'timer' && currentRoom.timerEndAt) {
-        const diffSec = Math.max(0, Math.floor((currentRoom.timerEndAt - Date.now()) / 1000));
+        const diffSec = Math.max(0, Math.floor((currentRoom.timerEndAt - hostNowMs()) / 1000));
         const mins = Math.floor(diffSec / 60);
         const secs = diffSec % 60;
         iconEl.textContent = diffSec <= 60 ? '🔥' : '⏱️';
@@ -3714,6 +4228,11 @@
       pendingVals = vals;
       board3D.triggerDiceRoll(vals, player.uid, async () => {
         isRollingLocal = false;
+        if (!currentRoom || currentRoom.status !== 'playing' || currentRoom.turnPhase !== 'waiting_roll' || currentRoom.currentTurnIndex !== idx) {
+          pendingVals = null; renderGameUI();
+          showToast('這次擲骰已失效（回合已經被換掉了）', 'info');
+          return;
+        }
         await executeMove(idx, roll, false);
         pendingVals = null;
       });
@@ -3739,7 +4258,10 @@
         newPos = raw % 20;
         player.stats.totalSteps += steps;
       } else {
-        newPos = (oldPos + steps + 20) % 20;
+        const rawBack = oldPos + steps;
+        if (rawBack >= 0) newPos = rawBack;
+        else if (player.laps > 0) { player.laps -= 1; newPos = rawBack + 20; }   // 倒退越過起點：退回上一圈，排名才不會暴增
+        else newPos = 0;                                                         // 第一圈還沒走完：最多退到起點
       }
 
       player.position = newPos;
@@ -3848,6 +4370,7 @@
 
       if (canUsePortal) {
         if (idx === 16) return showToast('請選擇任意門以外的格子喔！', 'error');
+        if (moveLocked()) return;
         executeMove(currentRoom.currentTurnIndex, 0, true, idx);
         return;
       }
@@ -3914,7 +4437,7 @@
         return completeTurn();
       }
       if (e === 'return_owner' && actor) {
-        const oid = actor.gift.ownerUid;
+        const oid = ev.ownerUid !== undefined ? ev.ownerUid : giftOwnerUid(actor.gift);
         if (oid && oid === actor.uid) return drawBonusChance();
         if (oid && currentRoom.players.some(p => p.uid === oid)) return forcedSwap(actor.uid, oid);
       }
@@ -3929,7 +4452,7 @@
       const hasPre = hasShake || isTalent;                       // 有「前置時間」的卡：盲盒偵探 10 秒搖晃／才藝換好禮 60 秒才藝
       const dur = ev.effect === 'open' ? 15 : (ev.effect === 'shake' && !hasShake) ? 12 : EV_INTERACTIVE.includes(ev.effect) ? 25 : 12;
       const now = performance.now(), preMs = isTalent ? 60000 : hasShake ? 10000 : 0;
-      evCd = { ts: ev.timestamp, dur, deadline: now + preMs + dur * 1000, shakeEnd: now + preMs, shakeDone: !hasPre, preDur: preMs / 1000, talentOk: false, talentFired: false, lastTick: now, lastSec: 99, fired: false, timer: null };
+      evCd = { ts: ev.timestamp, t0: now, dur, deadline: now + preMs + dur * 1000, shakeEnd: now + preMs, shakeDone: !hasPre, preDur: preMs / 1000, talentOk: false, talentFired: false, lastTick: now, lastSec: 99, fired: false, timer: null };
       document.getElementById('card-countdown').classList.remove('hidden');
       document.getElementById('card-countdown-label').textContent = isTalent ? '🎤 才藝時間！（沒按「才藝完成」就視為不做）'
         : hasShake ? '🫨 搖晃時間！（結束後才能挑選交換）'
@@ -3945,9 +4468,24 @@
       if (!ev || ev.timestamp !== evCd.ts || currentRoom.turnPhase !== 'showing_card') return stopEventCountdown();
       const now = performance.now(), dt = now - evCd.lastTick; evCd.lastTick = now;
       const swapOpen = !document.getElementById('modal-swap-gifts').classList.contains('hidden') || !document.getElementById('modal-pick-cards').classList.contains('hidden');
-      if ((swapOpen && evCd.shakeDone) || (currentRoom.pendingSwap && currentRoom.pendingSwap.victims)) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
+      // 開著互換／挑選視窗的人每 4 秒送一次心跳，關主備援看到心跳就不會在玩家還在挑選時硬切回合
+      if (swapOpen && evCd.shakeDone && now - (evCd.beatAt || 0) > 4000) {
+        evCd.beatAt = now;
+        if (currentRoom.activeEvent && currentRoom.activeEvent.timestamp === evCd.ts) syncUpdateRoom({ 'activeEvent.busy': (ev.busy || 0) + 1 }).catch(() => {});
+      }
+      let remoteBusy = false;
+      if (isHost() && ev.busy) {
+        if (evCd.busySeen !== ev.busy) { evCd.busySeen = ev.busy; evCd.busyAt = now; remoteBusy = true; }
+        else remoteBusy = now - evCd.busyAt < 12000;
+      }
+      if ((swapOpen && evCd.shakeDone) || remoteBusy || (currentRoom.pendingSwap && currentRoom.pendingSwap.victims)) evCd.deadline += dt;                       // 互換視窗開著時暫停倒數
+      if (ev.effect === 'talent' && !evCd.shakeDone) {                          // 才藝時間以房間同步的「延長秒數／已完成」為準，所有人（含關主）看到的一致
+        const extra = Math.max(ev.talentExtra || 0, evCd.extraLocal || 0);
+        evCd.shakeEnd = evCd.t0 + (60 + extra) * 1000; evCd.preDur = 60 + extra;
+        if (ev.talentOk || evCd.talentOk) evCd.shakeEnd = Math.min(evCd.shakeEnd, now);
+      }
       if (!evCd.shakeDone && now >= evCd.shakeEnd) {
-        if (ev.effect === 'talent' && !evCd.talentOk) {                       // 才藝時間到、沒按完成 → 視為不做，罰跟左邊的人互換
+        if (ev.effect === 'talent' && !(ev.talentOk || evCd.talentOk)) {                       // 才藝時間到、沒按完成 → 視為不做，罰跟左邊的人互換
           const isActorT = ev.actorUid === currentUser.uid;
           if (!evCd.talentFired && (isActorT || (isHost() && now - evCd.shakeEnd >= 4000))) {
             evCd.talentFired = true; evCd.fired = true;
@@ -4090,9 +4628,9 @@
       peekMemG = g; peekMem = {};
       try { const o = JSON.parse(localStorage.getItem('xmasPeekMem') || '{}'); if (o.g === g && o.room === currentRoomCode) peekMem = o.m || {}; } catch (e) {}
     }
-    function rememberPeek(viewerUid, gift) {
-      if (!gift || !gift.no || !gift.name) return;
-      peekMemLoad(); peekMem[viewerUid + ':' + gift.no] = gift.name;
+    function rememberPeek(viewerUid, no, name) {
+      if (!no) return;
+      peekMemLoad(); peekMem[viewerUid + ':' + no] = name || `（沒有登記名稱 #${no}）`;
       try { localStorage.setItem('xmasPeekMem', JSON.stringify({ g: peekMemG, room: currentRoomCode, m: peekMem })); } catch (e) {}
     }
     function peekedName(viewerUid, gift) {
@@ -4121,9 +4659,14 @@
       </div>`;
     }
 
+    function giftOwnerUid(g) {
+      const s = currentRoom.secret && currentRoom.secret.gifts && currentRoom.secret.gifts[g.no];
+      return s ? s.owner : (g.ownerUid || '');
+    }
+
     function giftActionHtml(ev) {
       const e = ev.effect;
-      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'talent'].includes(e)) return '';
+      if (!['open', 'open_or_other', 'force_open', 'peek', 'peek_one', 'royal', 'return_owner', 'shake', 'talent'].includes(e) && !(e === 'swap_prompt' && ev.title === '左右逢源')) return '';
       const players = currentRoom.players;
       const actor = players.find(p => p.uid === ev.actorUid);
       if (!actor) return '';
@@ -4152,6 +4695,15 @@
           + btn('bg-gray-500 hover:bg-gray-600', 'skipShake()', '⏭ 摸夠了，提早結束搖晃');
         return note('⏱ 搖晃時間結束！挑選一份未拆禮物，跟它的主人互換：') + swapBtn;
       }
+      if (e === 'swap_prompt') {                       // 左右逢源：只能跟座位號碼相鄰的人（左＝下一號、右＝上一號）換
+        const n = players.length, i = players.findIndex(p => p.uid === actor.uid);
+        if (n < 2 || i < 0) return note('沒有其他人可以換～');
+        const left = players[(i + 1) % n], right = players[(i - 1 + n) % n];
+        const mk = (p, side, cls) => btn(cls, `forcedSwap('${actor.uid}','${p.uid}')`, `${side}　#${players.indexOf(p) + 1} ${p.avatar} ${escapeHtml(p.name)}（${p.gift.opened ? '已拆' : '未拆'}）`);
+        return note(`🪑 你是 #${i + 1} 號，只能跟座位相鄰的人互換（左邊＝#${players.indexOf(left) + 1}，右邊＝#${players.indexOf(right) + 1}）：`)
+          + mk(left, '⬅️ 左邊', 'bg-blue-600 hover:bg-blue-700')
+          + (right.uid !== left.uid ? mk(right, '➡️ 右邊', 'bg-indigo-600 hover:bg-indigo-700') : '');
+      }
       if (e === 'open') return actor.gift.opened ? note('你手上的禮物已經拆開了～') : openOwn;
       if (e === 'open_or_other') {
         if (!actor.gift.opened) return openOwn;
@@ -4176,8 +4728,8 @@
       }
       if (e === 'royal') return (actor.gift.opened ? note('你的禮物已經拆開，可直接使用互換權利：') : openOwn.replace(/true\)/, 'false)')) + swapBtn;
       if (e === 'return_owner') {
-        const g = actor.gift, owner = players.find(p => p.uid === g.ownerUid);
-        if (!g.ownerUid || !owner) return note('這份禮物沒有登記買家，請手動選擇原主人互換：') + swapBtn;
+        const oid = ev.ownerUid !== undefined ? ev.ownerUid : giftOwnerUid(actor.gift), owner = players.find(p => p.uid === oid);
+        if (!oid || !owner) return note('這份禮物沒有登記買家，請手動選擇原主人互換：') + swapBtn;
         if (owner.uid === actor.uid) return note('🏠 太幸運了，這份就是你自己買的！') + btn('bg-purple-600 hover:bg-purple-700', 'drawBonusChance()', '🎴 再抽一張機會卡');
         return note(`🏠 這份禮物是 ${owner.avatar} ${escapeHtml(owner.name)} 買的，必須物歸原主！`) + btn('bg-amber-500 hover:bg-amber-600', `forcedSwap('${actor.uid}','${owner.uid}')`, `🏠 與原主人互換：${owner.avatar} ${escapeHtml(owner.name)}`);
       }
@@ -4201,10 +4753,14 @@
     window.talentDone = () => {
       if (!evCd || evCd.shakeDone) return;
       evCd.talentOk = true; evCd.shakeEnd = performance.now();
+      syncUpdateRoom({ 'activeEvent.talentOk': true }).catch(() => {});
     };
     window.extendTalent = () => {
-      if (!evCd || evCd.shakeDone) return;
-      evCd.shakeEnd += 30000; evCd.preDur += 30; showToast('已多給 30 秒才藝時間', 'success');
+      if (!evCd || evCd.shakeDone || !currentRoom || !currentRoom.activeEvent) return;
+      const cur = Math.max(currentRoom.activeEvent.talentExtra || 0, evCd.extraLocal || 0);
+      evCd.extraLocal = cur + 30;
+      syncUpdateRoom({ 'activeEvent.talentExtra': cur + 30 }).catch(() => {});
+      showToast('已多給 30 秒才藝時間', 'success');
     };
     window.talentSkip = async () => {
       const ev = currentRoom && currentRoom.activeEvent;
@@ -4214,23 +4770,26 @@
     };
     window.skipShake = () => { if (evCd && !evCd.shakeDone) evCd.shakeEnd = performance.now(); };
 
-    window.revealGift = async (uid, kind = 'open', thenComplete = true) => {
+    window.revealGift = hostOnly('revealGift', async (uid, kind = 'open', thenComplete = true) => {
       if (!currentRoom) return;
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
       const p = players.find(x => x.uid === uid);
       if (!p) return;
       if (p.gift.opened) { showToast('這份禮物已經拆開了！', 'error'); if (thenComplete) await completeTurn(); return; }
       const ev = currentRoom.activeEvent;
-      const name = p.gift.name || p.gift.label;
-      const owner = players.find(x => x.uid === p.gift.ownerUid);
+      const sec = currentRoom.secret && currentRoom.secret.gifts && currentRoom.secret.gifts[p.gift.no];
+      const realName = (sec && sec.name) || p.gift.name || '';
+      const name = realName || p.gift.label;
+      const owner = players.find(x => x.uid === (sec ? sec.owner : p.gift.ownerUid));
       p.gift.opened = true;
       p.gift.label = name;
+      if (sec) { p.gift.name = sec.name; p.gift.ownerUid = sec.owner; }
       const forcedBy = kind === 'force' && ev ? ev.actorName : null;
       await syncUpdateRoom({
         players,
         giftReveal: {
           id: Date.now() + '_' + currentUser.uid, uid: p.uid, who: `${p.avatar} ${p.name}`, name,
-          hasName: !!p.gift.name, ownerText: owner ? (owner.uid === p.uid ? '🏠 竟然拿到自己買的！' : `🛒 買家：${owner.avatar} ${owner.name}`) : '',
+          hasName: !!realName, ownerText: owner ? (owner.uid === p.uid ? '🏠 竟然拿到自己買的！' : `🛒 買家：${owner.avatar} ${owner.name}`) : '',
           forcedBy
         },
         logs: [{
@@ -4240,20 +4799,39 @@
         }, ...(currentRoom.logs || [])].slice(0, 35)
       });
       if (thenComplete) await completeTurn();
-    };
+    });
 
     window.peekGift = async (uid) => {
       if (!currentRoom) return;
       const ev = currentRoom.activeEvent;
-      const t = currentRoom.players.find(p => p.uid === uid);
-      if (!t || !ev) return;
-      await syncUpdateRoom({
-        giftPeek: { id: Date.now() + '_' + currentUser.uid, by: currentUser.uid, viewer: `${ev.actorName}`, target: `${t.avatar} ${t.name}` },
-        logs: [{
-          id: crypto.randomUUID(), text: `👀 ${ev.actorName} 偷看了 ${t.avatar} ${t.name} 的禮物！`, time: getTimeStr(), type: 'card'
-        }, ...(currentRoom.logs || [])].slice(0, 35)
-      });
+      if (!ev) return;
+      if (useP2PMode && !isHost()) {                 // 客人：請關主查名稱（只回覆給本人），關主負責公告
+        if (p2pHostConn && p2pHostConn.open) p2pHostConn.send({ type: 'peek', target: uid });
+        else { showToast('與關主連線中斷，重新連線中…', 'error'); peekRevert(uid); }
+        return;
+      }
+      const r = hostPeek(currentRoom, ev.actorUid, uid);   // 關主／單機：直接查
+      if (r.error) { showToast(r.error, 'error'); peekRevert(uid); return; }
+      rememberPeek(ev.actorUid, r.no, r.name);
+      await syncUpdateRoom(peekPatch(currentRoom, r, currentUser.uid));
+      refreshPeekBacks();
     };
+
+    function peekRevert(uid) {                       // 偷看被拒絕：把次數還回去、蓋回牌
+      if (peekState.seen.has(uid)) { peekState.seen.delete(uid); peekState.n = Math.max(0, peekState.n - 1); }
+      if (pickMode) pickMode.shown.delete(uid);
+      const el = document.getElementById('pc-' + uid); if (el) el.classList.remove('flipped');
+      if (pickMode && currentRoom) { refreshPickSub(); applyPickDim(); }
+    }
+
+    function refreshPeekBacks() {
+      if (!currentRoom || !currentRoom.activeEvent) return;
+      const v = currentRoom.activeEvent.actorUid;
+      currentRoom.players.forEach(p => {
+        const el = document.getElementById('pk-' + p.uid); if (!el) return;
+        const n = peekedName(v, p.gift); if (n) el.textContent = n;
+      });
+    }
 
     /* ---------- 玩家卡片選擇視窗（偷看＝翻牌；指定拆禮物＝選一張） ---------- */
     function pickCandidates() {
@@ -4279,7 +4857,7 @@
       refreshPickSub();
       document.getElementById('pick-grid').innerHTML = list.map(p => {
         const back = peek ? `<div class="text-3xl">🎁</div><div class="text-[11px] font-bold text-amber-200 mt-1">${escapeHtml(p.name)} 的禮物是</div>
-            <div class="text-xl font-black leading-tight mt-1 break-words max-w-full">${escapeHtml(p.gift.name || '（未登記名稱 #' + (p.gift.no || '?') + '）')}</div>
+            <div id="pk-${p.uid}" class="text-xl font-black leading-tight mt-1 break-words max-w-full">${escapeHtml(peekedName(currentRoom.activeEvent.actorUid, p.gift) || '讀取中…')}</div>
             <div class="text-[10px] text-teal-100/80 mt-2">再點一下蓋回去</div>` : '';
         return `<div id="pc-${p.uid}" class="pcard" style="--pc:${p.color}" onclick="pickCardClick('${p.uid}')">
           <div class="pcard-inner">
@@ -4340,8 +4918,6 @@
       if (!peekState.seen.has(uid)) {                      // 第一次翻這張 → 消耗次數並公告
         if (pickLeft() <= 0) return showToast('偷看次數已用完囉！', 'error');
         peekState.n += 1; peekState.seen.add(uid);
-        const tg = currentRoom.players.find(p => p.uid === uid);
-        if (tg) rememberPeek(currentRoom.activeEvent.actorUid, tg.gift);
         peekGift(uid);
         refreshPickSub(); applyPickDim();
       }
@@ -4430,8 +5006,10 @@
       document.getElementById('gift-reveal-overlay').classList.add('hidden');
     };
 
+    let moveLockUntil = 0;
+    function moveLocked() { const n = performance.now(); if (n < moveLockUntil) return true; moveLockUntil = n + 2000; return false; }
     window.triggerCardMove = async (delta) => {
-      if (!currentRoom) return;
+      if (!currentRoom || moveLocked()) return;
       await executeMove(currentRoom.currentTurnIndex, delta, true);
     };
 
@@ -4619,9 +5197,8 @@
       const players = currentRoom.players.map(p => {
         if (p.uid !== editingGiftUid) return p;
         const g = p.gift || {};
-        if (g.name && g.no) {                       // 有登記的禮物：標籤自動跟著拆封狀態走
-          if (editingGiftOpened && label === `神秘禮物 #${g.no}`) label = g.name;
-          if (!editingGiftOpened && label === g.name) label = `神秘禮物 #${g.no}`;
+        if (g.no) {                                 // 有登記的禮物：標籤自動跟著拆封狀態走（拆開後的名稱由關主端補上）
+          if (!editingGiftOpened && g.name && label === g.name) label = `神秘禮物 #${g.no}`;
         }
         return { ...p, gift: { ...g, opened: editingGiftOpened, label } };
       });
@@ -4849,7 +5426,7 @@
       return idx;
     }
 
-    window.shuffleUnopenedGifts = async (alsoCompleteTurn = false) => {
+    window.shuffleUnopenedGifts = hostOnly('shuffleUnopenedGifts', async (alsoCompleteTurn = false) => {
       if (!currentRoom) return;
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
       const unopenedIndices = players.map((p, idx) => (!p.gift.opened ? idx : -1)).filter(i => i !== -1);
@@ -4863,10 +5440,12 @@
       // 系統指定：每個人都會換到「別人的」禮物，並且盡量不是自己買的
       const holders = unopenedIndices.map(i => players[i]);
       const gifts = holders.map(p => p.gift);
+      const sg = (currentRoom.secret && currentRoom.secret.gifts) || {};
+      const ownerOf = g => (sg[g.no] || {}).owner || g.ownerUid;
       let idx;
       for (let attempt = 0; attempt < 80; attempt++) {
         idx = sattoloIdx(holders.length);
-        if (idx.every((src, k) => !gifts[src].ownerUid || gifts[src].ownerUid !== holders[k].uid)) break;
+        if (idx.every((src, k) => !ownerOf(gifts[src]) || ownerOf(gifts[src]) !== holders[k].uid)) break;
       }
       const rows = [];
       unopenedIndices.forEach((pIdx, k) => {
@@ -4888,7 +5467,7 @@
       SFX.playSwap();
       showToast('未拆禮物大風吹洗牌完成！', 'success');
       if (alsoCompleteTurn) await completeTurn();
-    };
+    });
 
     window.shuffleOpenedGifts = async (alsoCompleteTurn = false) => {
       if (!currentRoom) return;
@@ -4960,11 +5539,8 @@
 
     function checkShieldBroadcast() {
       const sb = currentRoom.shieldBroadcast;
+      if (lastShieldBroadcastTs === null) lastShieldBroadcastTs = sb ? sb.timestamp : 0;   // 剛進房：不重播舊的
       if (!sb || sb.timestamp === lastShieldBroadcastTs) return;
-      if (Date.now() - sb.timestamp > 8000) {
-        lastShieldBroadcastTs = sb.timestamp;
-        return;
-      }
       lastShieldBroadcastTs = sb.timestamp;
       SFX.playShield();
       const overlay = document.getElementById('shield-broadcast');
@@ -5044,6 +5620,7 @@
 
     function renderSettlement() {
       const players = currentRoom.players;
+      const fin = currentRoom.finalSecrets || (currentRoom.secret && currentRoom.secret.gifts) || {};
       document.getElementById('btn-play-again').classList.toggle('hidden', !isHost());
 
       const topSteps = [...players].sort((a, b) => (b.stats?.totalSteps || 0) - (a.stats?.totalSteps || 0))[0];
@@ -5078,8 +5655,8 @@
           </div>
           <div class="text-right shrink-0 ml-2">
             <div class="text-[10px] font-black ${p.gift.opened ? 'text-red-600' : 'text-slate-600'}">${p.gift.opened ? '🎁 已拆封' : '🔒 未拆封'}</div>
-            <div class="font-black text-sm text-emerald-800 max-w-[130px] truncate">${escapeHtml(p.gift.name || p.gift.label)}</div>
-            ${(() => { const o = players.find(x => x.uid === p.gift.ownerUid); return o ? `<div class="text-[10px] font-bold text-gray-500">${o.uid === p.uid ? '🏠 拿回自己買的' : '🛒 ' + o.avatar + escapeHtml(o.name) + ' 買的'}</div>` : ''; })()}
+            <div class="font-black text-sm text-emerald-800 max-w-[130px] truncate">${escapeHtml(p.gift.name || (fin[p.gift.no] && fin[p.gift.no].name) || p.gift.label)}</div>
+            ${(() => { const o = players.find(x => x.uid === (p.gift.ownerUid || (fin[p.gift.no] && fin[p.gift.no].owner))); return o ? `<div class="text-[10px] font-bold text-gray-500">${o.uid === p.uid ? '🏠 拿回自己買的' : '🛒 ' + o.avatar + escapeHtml(o.name) + ' 買的'}</div>` : ''; })()}
           </div>
         </div>
       `).join('');
@@ -5099,7 +5676,9 @@
       }));
       await syncUpdateRoom({
         status: 'lobby',
-        giftRegistry: {},
+        secret: { reg: {}, seq: 0 },
+        regDone: {},
+        finalSecrets: null,
         giftReveal: null,
         giftPeek: null,
         giftMoves: null,
@@ -5218,13 +5797,20 @@
     };
 
     function leaveRoomNow() {
+      try {
+        if (useP2PMode && currentRoom && isHost()) {          // 關主主動離開：不要再被「接回房間」；已結束的派對通知大家收工
+          if (currentRoom.status === 'finished') p2pClientConns.forEach(c => { try { c.send({ type: 'bye' }); } catch (e) {} });
+          localStorage.removeItem(RESUME_KEY);
+        }
+      } catch (e) {}
+      myReg = null; secretBackup = null; p2pJoinInfo = null;
       if (unsubscribeRoom) unsubscribeRoom();
       unsubscribeRoom = null;
       cleanupP2P();
       currentRoom = null;
       currentRoomCode = null;
       lastRollSeen = null;
-      lastGiftRevealId = null; lastGiftPeekId = null; lastGiftMovesId = null;
+      lastGiftRevealId = null; lastGiftPeekId = null; lastGiftMovesId = null; lastShieldBroadcastTs = null;
       stopTimerLoop();
       stopConfetti();
       document.getElementById('header-room-btn').classList.add('hidden');
