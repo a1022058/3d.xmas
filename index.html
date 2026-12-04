@@ -1116,7 +1116,7 @@
       }
     }
     const SFX = new SoundEngine();
-    const APP_VERSION = 'v12.07';
+    const APP_VERSION = 'v12.08';
     try { document.getElementById('app-ver').textContent = APP_VERSION; } catch (e) {}
     let verWarnedFor = null;
 
@@ -2895,6 +2895,7 @@
       if (ev.actorUid !== requesterUid) return { error: '只有觸發者能偷看' };
       const t = room.players.find(p => p.uid === targetUid);
       if (!t) return { error: '找不到這位玩家' };
+      if (t.uid === ev.actorUid) return { error: '不能偷看自己的禮物' };
       if (t.gift.opened) return { error: '這份禮物已經拆開了' };
       const max = ev.effect === 'peek' ? 2 : 1;
       if (!hostPeekLog || hostPeekLog.ts !== ev.timestamp) hostPeekLog = { ts: ev.timestamp, set: new Set() };
@@ -4826,7 +4827,8 @@
         const max = e === 'peek' ? 2 : 1;
         if (peekState.ts !== ev.timestamp) peekState = { ts: ev.timestamp, n: 0, seen: new Set() };
         const left = max - peekState.n;
-        const cand = players.filter(p => !p.gift.opened);
+        const cand = players.filter(p => !p.gift.opened && p.uid !== actor.uid);
+        if (!cand.length) return note('🫥 場上沒有其他未拆封的禮物可以偷看了～') + swapBtn;
         let h = left > 0
           ? note(`👀 還可以偷看 ${left} 份未拆禮物（只有你看得到，偷看會公告給大家）：`) + (cand.length ? pickBtn('peek', '🃏 選擇要偷看的玩家（翻牌）') : '')
           : note('偷看次數用完了，決定要不要換吧！') + (peekState.seen.size ? pickBtn('peek', '🔁 再看一次剛才偷看的牌') : '');
@@ -4881,6 +4883,7 @@
       const players = currentRoom.players.map(p => ({ ...p, stats: { ...p.stats }, gift: { ...p.gift } }));
       const p = players.find(x => x.uid === uid);
       if (!p) return;
+      if (kind === 'force' && currentRoom.activeEvent && currentRoom.activeEvent.actorUid === uid) { showToast('不能指定自己拆禮物', 'error'); return; }
       if (p.gift.opened) { showToast('這份禮物已經拆開了！', 'error'); if (thenComplete) await completeTurn(); return; }
       const ev = currentRoom.activeEvent;
       const sec = currentRoom.secret && currentRoom.secret.gifts && currentRoom.secret.gifts[p.gift.no];
@@ -4943,7 +4946,7 @@
     /* ---------- 玩家卡片選擇視窗（偷看＝翻牌；指定拆禮物＝選一張） ---------- */
     function pickCandidates() {
       const ev = currentRoom.activeEvent;
-      return currentRoom.players.filter(p => !p.gift.opened && (pickMode.mode === 'peek' || p.uid !== ev.actorUid));
+      return currentRoom.players.filter(p => !p.gift.opened && p.uid !== ev.actorUid);   // 偷看／指定拆禮物都不能選自己
     }
 
     window.openPickCards = (mode) => {
